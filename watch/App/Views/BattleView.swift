@@ -9,11 +9,12 @@ struct BattleView: View {
     @EnvironmentObject var game: GameStore
     @Environment(\.dismiss) private var dismiss
     @StateObject private var battle = Battle()
+    @Environment(\.isLuminanceReduced) private var dimmed
 
     var body: some View {
         GeometryReader { geo in
             let size = geo.size
-            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: battle.paused)) { tl in
+            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: battle.paused || dimmed)) { tl in
                 let now = tl.date
                 ZStack {
                     SceneBackground(biome: battle.biome, date: now, lightsOff: false, groundLine: 0.5)

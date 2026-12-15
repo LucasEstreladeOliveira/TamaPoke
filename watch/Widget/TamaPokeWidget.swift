@@ -5,7 +5,9 @@ import WidgetKit
 /// The app rewrites its data and asks for a reload whenever that changes (sleep
 /// only changes from the app). Asleep it is one still entry. Awake, WidgetKit
 /// can't run an animation, so the timeline schedules the idle animation's
-/// frames one entry each, for a while, then asks to be renewed.
+/// frames one entry each, at most one a second, for a while after you used the
+/// app (it asks for a reload when it goes to the background), then rests on a
+/// still frame: an all-day animation keeps waking the watch and drains it.
 struct PetEntry: TimelineEntry {
     let date: Date
     let data: ComplicationData?
@@ -21,11 +23,11 @@ struct PetProvider: TimelineProvider {
         completion(current())
     }
 
-    /// How long one timeline animates, and its shortest frame: the watch face
-    /// won't show faster changes, and long timelines cost the extension memory.
-    static let span: TimeInterval = 30 * 60
-    static let minFrame: TimeInterval = 0.25
-    static let maxEntries = 1500
+    /// How long it animates after each reload, and its shortest frame: every
+    /// entry is rendered by the extension and redrawn on the face, so few and slow.
+    static let span: TimeInterval = 15 * 60
+    static let minFrame: TimeInterval = 1
+    static let maxEntries = 900
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<PetEntry>) -> Void) {
         let entry = current()
@@ -49,7 +51,8 @@ struct PetProvider: TimelineProvider {
             }
             t.addTimeInterval(max(step, Self.minFrame))
         }
-        completion(Timeline(entries: entries, policy: .atEnd))
+        entries.append(PetEntry(date: t, data: d, image: frames[0]))   // then rest, still
+        completion(Timeline(entries: entries, policy: .never))
     }
 
     private func current() -> PetEntry {

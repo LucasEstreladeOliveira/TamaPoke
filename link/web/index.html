@@ -231,7 +231,7 @@ function render() {
     <div class="row">${img(o.species, o.shiny, label(o))}
       <div class="t"><b>${esc(label(o))}</b><small>Lv ${o.level} · waiting for the watch to sync</small></div>
       <button data-cancel="${esc(o.id)}">Put back</button></div>`).join('')}</div>`
-    : `<div class="empty-note">Pick a Pokémon in your save and choose “Send to watch”. It waits here until the watch syncs (it syncs when TamaPoke opens), as long as the team has room.</div>`;
+    : `<div class="empty-note">Pick a Pokémon in your save and choose “Send to watch”. It waits here until the watch syncs (open the team card on the watch, past the last Pokémon), as long as the team has room.</div>`;
   // inbox
   $('depositAll').hidden = S.inbox.length < 2 || !!sv.error;
   $('inbox').innerHTML = S.inbox.length ? `<div class="list">${S.inbox.map(i => `

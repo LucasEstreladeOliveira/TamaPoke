@@ -63,6 +63,7 @@ struct HomeView: View {
         .onChange(of: page) { _, p in
             // the page you stop on becomes the pet you look after
             if let p, p < game.team.count, p != game.activeSlot { game.select(slot: p) }
+            if p == game.team.count { game.teamCardShown() }  // where PC transfers show up
         }
         .onChange(of: game.activeSlot) { _, a in
             if page != a { withAnimation { page = a } }  // a new egg, an arrival, a pet sent away

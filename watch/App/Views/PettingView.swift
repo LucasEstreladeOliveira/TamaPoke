@@ -8,6 +8,7 @@ struct PettingView: View {
     @EnvironmentObject var game: GameStore
     @EnvironmentObject var sprites: SpriteLibrary
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.isLuminanceReduced) private var dimmed
 
     static let goal = 5
     static let strokeLength: CGFloat = 150   // points of stroking for one caress
@@ -36,7 +37,7 @@ struct PettingView: View {
     var body: some View {
         GeometryReader { geo in
             let size = geo.size
-            TimelineView(.animation(minimumInterval: 1.0 / 30)) { tl in
+            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: dimmed)) { tl in
                 let now = tl.date
                 let s = game.state
                 ZStack {

@@ -28,11 +28,12 @@ enum ComplicationStore {
         return id
     }
 
-    static var folder: URL? {
+    /// Looked up once: the app asks on every game tick.
+    static let folder: URL? = {
         guard let id = groupID,
               let base = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: id) else { return nil }
         return base.appendingPathComponent("Complication", isDirectory: true)
-    }
+    }()
 
     private static func file(_ name: String) -> URL? { folder?.appendingPathComponent(name) }
 

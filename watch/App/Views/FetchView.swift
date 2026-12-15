@@ -10,11 +10,12 @@ struct FetchView: View {
     @EnvironmentObject var game: GameStore
     @Environment(\.dismiss) private var dismiss
     @StateObject private var fetch = Fetch()
+    @Environment(\.isLuminanceReduced) private var dimmed
 
     var body: some View {
         GeometryReader { geo in
             let size = geo.size
-            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: fetch.phase == .done)) { tl in
+            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: fetch.phase == .done || dimmed)) { tl in
                 let now = tl.date
                 let field = Field(size: size)
                 ZStack {

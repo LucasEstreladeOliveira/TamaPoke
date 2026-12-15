@@ -17,7 +17,8 @@ struct PetStage: View {
 
     var body: some View {
         GeometryReader { geo in
-            TimelineView(.animation(minimumInterval: dimmed ? 1 : 1.0 / 20, paused: dimmed)) { tl in
+            // 12 fps: PMD frames mostly last 0.1 s or more, and every redraw costs battery
+            TimelineView(.animation(minimumInterval: 1.0 / 12, paused: dimmed)) { tl in
                 let t = tl.date.timeIntervalSinceReferenceDate
                 ZStack {
                     if !state.isEgg { poops(geo.size) }

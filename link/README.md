@@ -16,7 +16,7 @@ growth rates, abilities, learnsets, names); after that a cached copy is enough.
 
 Pick a Pokémon in your party or boxes and choose **Send to watch**. It leaves
 the save right away (after a backup) and waits on the page until the watch
-syncs: open TamaPoke (it syncs when it opens) or swipe left past your last Pokémon on the home screen and tap **Sync with PC**.
+syncs: swipe left past your last Pokémon on the home screen (the team card checks the PC) or tap **Sync with PC** there. The watch doesn't poll, to save its battery: it also syncs when TamaPoke starts and when its team changes.
 It joins the team if there's room (6 at most); otherwise it waits.
 
 On the watch it keeps its level, nature, IVs, EVs, ability, item, moves and

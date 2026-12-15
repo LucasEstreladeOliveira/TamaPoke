@@ -76,6 +76,6 @@ final class SpriteLibrary: ObservableObject {
 
     private func canRetry(_ key: SpriteStore.Key) -> Bool {
         guard let t = failedAt[key] else { return true }
-        return Date().timeIntervalSince(t) > 20  // offline: don't hammer the network every frame
+        return Date().timeIntervalSince(t) > 120  // offline: don't wake the radio every frame
     }
 }

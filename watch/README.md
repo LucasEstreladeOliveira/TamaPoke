@@ -42,7 +42,9 @@ Swipe up and down (or turn the Digital Crown) between five pages:
   Edit → Complications). It shows the pet you have selected, awake or asleep, in
   round, corner, rectangular and inline slots. The app updates it whenever that
   changes, so it's always right about sleep. The level it shows catches up the
-  next time you open the app.
+  next time you open the app. Awake, it plays its idle animation slowly for 15
+  minutes after you've used the app, then rests on a still frame (an all-day
+  animation on the watch face drains the battery).
 - **PC** (with [TamaPoke Link](../link/README.md) on your Mac): trade
   Pokémon with a Pokémon Boundless Black 2 save. **Sync with PC** on the team card brings in the
   ones you sent from the page, and **Status → Send to PC** sends one back.

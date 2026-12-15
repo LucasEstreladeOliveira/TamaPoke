@@ -80,7 +80,7 @@ struct DexDetail: View {
         let stats = Dex.baseStats(dex)
         ScrollView {
             VStack(spacing: 6) {
-                TimelineView(.animation(minimumInterval: 1.0 / 20)) { tl in
+                TimelineView(.animation(minimumInterval: 1.0 / 12)) { tl in
                     if let set = sprites.sprite(dex, shiny: shiny), let a = set.animation(.idle) {
                         let k = min(3, PetStage.scale(for: a, stageHeight: 200))
                         Image(decorative: a.frame(at: tl.date.timeIntervalSinceReferenceDate), scale: 1)

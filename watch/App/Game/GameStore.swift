@@ -53,7 +53,6 @@ final class GameStore: ObservableObject {
         syncClock()
         refresh()
         startTimer()
-        autoSync()
     }
 
     func setActive(_ active: Bool) {
@@ -64,7 +63,6 @@ final class GameStore: ObservableObject {
             refresh()
             startTimer()
             Reminders.cancel()
-            autoSync()
         } else {
             syncClock()  // persists the clock: the next launch counts only the real gap
             tp_flush_save()
@@ -72,22 +70,40 @@ final class GameStore: ObservableObject {
             timer?.invalidate()
             timer = nil
             Reminders.schedule(team: team.map { ($0, name(of: $0)) })
+            ComplicationBridge.shared.appWillRest()
         }
+    }
+
+    /// The engine's own animations (evolving, a farewell, eating, the heart) follow
+    /// its clock and need 4 updates a second; otherwise once a second is plenty,
+    /// and every wake-up costs battery.
+    private var fast: Bool {
+        team.contains { $0.evolving || $0.ceremony != 0 || $0.eating || $0.heart }
     }
 
     private func startTimer() {
         guard timer == nil else { return }
-        let t = Timer(timeInterval: 0.25, repeats: true) { _ in
+        let fast = fast
+        let t = Timer(timeInterval: fast ? 0.25 : 1, repeats: true) { _ in
             MainActor.assumeIsolated { GameStore.shared.step() }
         }
+        t.tolerance = fast ? 0.05 : 0.3  // lets watchOS group wake-ups
         RunLoop.main.add(t, forMode: .common)
         timer = t
+        timerFast = fast
     }
+
+    private var timerFast = false
 
     private func step() {
         tp_update()
         if Date().timeIntervalSince(lastClockSync) > 60 { syncClock() }
         refresh()
+        if fast != timerFast {  // change pace
+            timer?.invalidate()
+            timer = nil
+            startTimer()
+        }
     }
 
     private func syncClock() {
@@ -112,6 +128,7 @@ final class GameStore: ObservableObject {
         if all[active] != state { state = all[active] }
         ComplicationBridge.shared.update(state, name: name(of: state))
         prefetchUpcoming()
+        syncIfTeamChanged()
     }
 
     /// Download ahead what is about to be needed: the egg's species and the
@@ -176,9 +193,41 @@ final class GameStore: ObservableObject {
         set { UserDefaults.standard.set(Array(newValue.suffix(100)), forKey: "link.received") }
     }
 
-    private func autoSync() {
-        guard LinkConfig.isConfigured, Date().timeIntervalSince(lastAutoSync) > 90 else { return }
-        lastAutoSync = Date()
+    // MARK: when to sync (event-driven, no polling)
+    //
+    // The watch's Wi-Fi is expensive and the Mac can't reach the watch, so the
+    // watch syncs only when there's a reason: its team changed (a Pokémon joined,
+    // left, hatched, evolved or was renamed; a level alone waits for the next
+    // sync), the app started, the team card came on screen (where PC transfers
+    // are), or "Sync with PC". One sync goes both ways. A change the Mac didn't
+    // answer for is retried after an hour, or with the next change.
+
+    /// The team as the Mac should see it, levels aside.
+    private var teamKey: String {
+        team.map { "\($0.isEgg ? 0 : $0.species)/\($0.shiny)/\(name(of: $0))/\($0.visitor)" }.joined(separator: ",")
+    }
+    private var syncedKey: String?
+    private var failedKey: String?
+    private var failedAt = Date.distantPast
+    private var pendingSync: Task<Void, Never>?
+
+    private func syncIfTeamChanged() {
+        guard LinkConfig.isConfigured, !link.syncing, pendingSync == nil, !team.isEmpty else { return }
+        let key = teamKey
+        guard key != syncedKey else { return }
+        if key == failedKey, Date().timeIntervalSince(failedAt) < 3600 { return }
+        pendingSync = Task {
+            try? await Task.sleep(for: .seconds(2))  // let a burst of changes settle
+            await syncWithPC(quiet: true)
+            pendingSync = nil
+        }
+    }
+
+    /// The team card came on screen: check for Pokémon from the PC, at most
+    /// every 2 minutes.
+    func teamCardShown() {
+        guard LinkConfig.isConfigured, !link.syncing, pendingSync == nil,
+              Date().timeIntervalSince(lastAutoSync) > 120 else { return }
         Task { await syncWithPC(quiet: true) }
     }
 
@@ -187,6 +236,7 @@ final class GameStore: ObservableObject {
     func syncWithPC(quiet: Bool = false) async {
         guard !link.syncing else { return }
         link.syncing = true
+        lastAutoSync = Date()
         defer { link.syncing = false }
         let entries = teamEntries()
         let have = Array(Set(visitors.compactMap { $0?.id } + receivedIds))
@@ -237,7 +287,11 @@ final class GameStore: ObservableObject {
             if !sent.isEmpty { parts.append(sent.joined(separator: ", ") + " went to the PC.") }
             if link.waiting > 0 { parts.append("\(link.waiting) waiting: make room in the team.") }
             link.message = parts.isEmpty ? (quiet ? link.message : "All synced.") : parts.joined(separator: " ")
+            syncedKey = teamKey
+            failedKey = nil
         } catch {
+            failedKey = teamKey
+            failedAt = Date()
             if !quiet || link.lastSync == nil {
                 link.failed = true
                 link.message = error.localizedDescription

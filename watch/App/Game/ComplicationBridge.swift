@@ -54,6 +54,17 @@ final class ComplicationBridge {
         }
     }
 
+    /// The app is going to the background: start a new (short) animated stretch
+    /// on the watch face, at most every 10 minutes.
+    private var lastWake = Date.distantPast
+
+    func appWillRest() {
+        guard ComplicationStore.folder != nil, last?.frames != nil,
+              Date().timeIntervalSince(lastWake) > 600 else { return }
+        lastWake = Date()
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
     private func finish(_ key: String, awake: [CGImage], durations: [Double]?, asleep: CGImage) {
         rendering = ""
         ComplicationStore.saveImages(awake: awake, asleep: asleep)
