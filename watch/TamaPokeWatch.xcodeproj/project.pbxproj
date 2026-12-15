@@ -28,6 +28,7 @@
 		84763A641BDD3E3C85062ED0 /* Link.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DC6BFF0D5B75E824558257C /* Link.swift */; };
 		8CB843E7032D6CC0749B7CBE /* FetchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B550D9A0F236FC5BEF56B7F /* FetchView.swift */; };
 		A7B3F0FE2EF0D7560752FF3D /* Complication.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18354B0629D7C7D16B57B069 /* Complication.swift */; };
+		A860241F30164A25AD54DFF5 /* PettingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73EE98728C23D4E61B4DD387 /* PettingView.swift */; };
 		AF27271011F557A6EF7A46C5 /* TamaEngine.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 3C16BEFB12FC2E084E7ECADE /* TamaEngine.cpp */; };
 		B85B11A662B18D438F79050B /* StatusView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDDC1D0838268FEE08294838 /* StatusView.swift */; };
 		B990672ED00F5B2FB6554139 /* pet.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4E18E404BEBED74E11321A0E /* pet.cpp */; };
@@ -81,6 +82,7 @@
 		4B550D9A0F236FC5BEF56B7F /* FetchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FetchView.swift; sourceTree = "<group>"; };
 		4E18E404BEBED74E11321A0E /* pet.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = pet.cpp; path = ../../pet.cpp; sourceTree = "<group>"; };
 		6767AFE8C2E849F6876B8CEB /* SceneBackground.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneBackground.swift; sourceTree = "<group>"; };
+		73EE98728C23D4E61B4DD387 /* PettingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PettingView.swift; sourceTree = "<group>"; };
 		7831F2141AB5A1AF16DE6E5E /* ComplicationBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComplicationBridge.swift; sourceTree = "<group>"; };
 		80EE96F4D3CE36DB97813469 /* DexView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DexView.swift; sourceTree = "<group>"; };
 		81440DF66752C4B47B774980 /* PetStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PetStage.swift; sourceTree = "<group>"; };
@@ -103,7 +105,7 @@
 		F6C5D8AAB2A685CDC97CE42E /* TamaPokeWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TamaPokeWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		F98D8169A1406D0673E0CEF0 /* Dex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Dex.swift; sourceTree = "<group>"; };
 		FDDC1D0838268FEE08294838 /* StatusView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusView.swift; sourceTree = "<group>"; };
-		"TEMP_41AE9720-5880-44D5-BDE9-A5A9385E4849" /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
+		"TEMP_C9A3EFC8-928F-4AF3-97E9-21B5D6DC96A9" /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -116,6 +118,7 @@
 				4B550D9A0F236FC5BEF56B7F /* FetchView.swift */,
 				BC80318C18BDB419AFC5BC28 /* HomeView.swift */,
 				81440DF66752C4B47B774980 /* PetStage.swift */,
+				73EE98728C23D4E61B4DD387 /* PettingView.swift */,
 				6767AFE8C2E849F6876B8CEB /* SceneBackground.swift */,
 				B5288EF4BB28CFA97A3D96F2 /* StarterView.swift */,
 				FDDC1D0838268FEE08294838 /* StatusView.swift */,
@@ -233,10 +236,10 @@
 			path = shim;
 			sourceTree = "<group>";
 		};
-		"TEMP_8FCF8D21-C94D-47F6-92F8-128954263207" /* watch */ = {
+		"TEMP_A2C8C062-190D-4C71-A941-B66A0644BAE3" /* watch */ = {
 			isa = PBXGroup;
 			children = (
-				"TEMP_41AE9720-5880-44D5-BDE9-A5A9385E4849" /* Config.xcconfig */,
+				"TEMP_C9A3EFC8-928F-4AF3-97E9-21B5D6DC96A9" /* Config.xcconfig */,
 			);
 			path = watch;
 			sourceTree = "<group>";
@@ -360,6 +363,7 @@
 				17C6330D586C94FA37EBF449 /* PMDSprite.swift in Sources */,
 				5092CCC1B1C81BB730B8981C /* PetStage.swift in Sources */,
 				58568B5EAFDEC9EC4F9A0DE0 /* PetState.swift in Sources */,
+				A860241F30164A25AD54DFF5 /* PettingView.swift in Sources */,
 				6BCCBA850840D323DBAA14E9 /* Preferences.mm in Sources */,
 				765426F4EE2C003FAC23215A /* SceneBackground.swift in Sources */,
 				5A2CB42E28C8F7C3EB2C2B4F /* SpriteLibrary.swift in Sources */,
@@ -405,7 +409,7 @@
 		};
 		5A1BF23BC504BCF44DF53842 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_41AE9720-5880-44D5-BDE9-A5A9385E4849" /* Config.xcconfig */;
+			baseConfigurationReference = "TEMP_C9A3EFC8-928F-4AF3-97E9-21B5D6DC96A9" /* Config.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -462,7 +466,7 @@
 		};
 		94BA60575B90D321F0EBCE7D /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_41AE9720-5880-44D5-BDE9-A5A9385E4849" /* Config.xcconfig */;
+			baseConfigurationReference = "TEMP_C9A3EFC8-928F-4AF3-97E9-21B5D6DC96A9" /* Config.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;

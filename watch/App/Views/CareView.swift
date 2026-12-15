@@ -1,14 +1,14 @@
 import SwiftUI
 
 /// The board's care buttons: berries, candy, play (fetch, FetchView), training (a wild
-/// battle, BattleView), the bath and the light.
+/// battle, BattleView), the bath, the light and petting (PettingView).
 struct CareView: View {
     @EnvironmentObject var game: GameStore
     @Binding var tab: RootView.Tab
     @State private var showFood = false
     @State private var game_: MiniGame?
 
-    enum MiniGame: Identifiable { case ball, bag; var id: Self { self } }
+    enum MiniGame: Identifiable { case ball, bag, pet; var id: Self { self } }
 
     var body: some View {
         let s = game.state
@@ -31,8 +31,7 @@ struct CareView: View {
                     tab = .home
                 }
                 CareButton(title: "Pet", icon: "hand.wave.fill", tint: Color(hex: 0xF0507A), enabled: awake) {
-                    game.caress()
-                    tab = .home
+                    game_ = .pet
                 }
             }
             if s.isEgg {
@@ -47,6 +46,7 @@ struct CareView: View {
             switch g {
             case .ball: FetchView()
             case .bag: BattleView()
+            case .pet: PettingView()
             }
         }
     }

@@ -46,7 +46,10 @@ Swipe up and down (or turn the Digital Crown) between five pages:
 - **PC** (with [TamaPoke Link](../link/README.md) on your Mac): trade
   Pokémon with a Pokémon Boundless Black 2 save. **Sync with PC** on the team card brings in the
   ones you sent from the page, and **Status → Send to PC** sends one back.
-- **Care**: berries (each species secretly loves one), candy, play, training, bath, sleep.
+- **Care**: berries (each species secretly loves one), candy, play, training, bath, sleep, pet.
+- **Pet**: stroke your Pokémon with your finger. It wiggles and the watch purrs; each
+  full stroke is a caress (happiness and bond) with a burst of hearts. Five fill
+  the hearts and it's overjoyed.
 - **Play** is fetch (trains SPEED): flick up to throw the ball, harder to throw
   farther, sideways to aim. Your Pokémon runs after it; if it gets there before
   the ball lands it catches it, worth up to 5 points the farther the throw, else

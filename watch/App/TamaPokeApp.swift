@@ -42,6 +42,8 @@ struct RootView: View {
             BattleView()  // screenshots of the battle
         } else if ProcessInfo.processInfo.arguments.contains("-fetch") {
             FetchView()  // screenshots of the fetch game
+        } else if ProcessInfo.processInfo.arguments.contains("-petting") {
+            PettingView()  // screenshots and UI tests of petting
         } else {
             pages
         }
