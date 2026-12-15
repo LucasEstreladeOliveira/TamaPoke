@@ -99,9 +99,8 @@ struct DexDetail: View {
                 Text(Dex.name(dex)).font(.headline)
                 Text("\(Dex.number(dex)) · Gen \(Dex.romanGen[Dex.gen(dex)])")
                     .font(.caption2).foregroundStyle(Dex.accent(dex))
-                if let m = book.book?.mons[GameDex.key(dex)], let types = book.book?.types {
-                    Text(m.types.compactMap { types.indices.contains($0) ? types[$0] : nil }.joined(separator: " · "))
-                        .font(.caption2).foregroundStyle(.secondary)
+                if !myTypes.isEmpty {
+                    HStack(spacing: 3) { ForEach(myTypes, id: \.self) { TypePill(type: $0) } }
                 }
                 if !known {
                     Text("Not raised yet").font(.caption2).foregroundStyle(.secondary)
@@ -115,6 +114,7 @@ struct DexDetail: View {
                     stat("DEF", stats.def)
                     stat("SPD", stats.spe)
                 }
+                matchups
                 evolutions
                 places
             }
@@ -135,6 +135,36 @@ struct DexDetail: View {
         Text(title).font(.caption.bold())
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, 8)
+    }
+
+    // MARK: weaknesses and resistances
+
+    /// Its types by name, from the game's Pokédex.
+    private var myTypes: [String] {
+        guard let b = book.book, let m = b.mons[GameDex.key(dex)] else { return [] }
+        return m.types.compactMap { b.types.indices.contains($0) ? b.types[$0] : nil }
+    }
+
+    @ViewBuilder
+    private var matchups: some View {
+        let types = myTypes
+        if !types.isEmpty {
+            let m = TypeChart.matchups(types)
+            matchupRow("Weak to", m.weak.map { ($0.0, Optional($0.1)) })
+            matchupRow("Resists", m.resists.map { ($0.0, Optional($0.1)) })
+            matchupRow("Immune to", m.immune.map { ($0, nil) })
+        }
+    }
+
+    @ViewBuilder
+    private func matchupRow(_ title: String, _ list: [(String, Double?)]) -> some View {
+        if !list.isEmpty {
+            header(title)
+            Flow {
+                ForEach(list, id: \.0) { TypePill(type: $0.0, times: $0.1) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 
     // MARK: evolution line
