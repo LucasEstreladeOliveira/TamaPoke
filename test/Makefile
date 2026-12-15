@@ -12,8 +12,16 @@ BIN      := $(BUILD)/tamapoke_tests
 SOURCES := main.cpp shim/shim.cpp test_pet.cpp test_dex.cpp test_i18n.cpp test_blit.cpp test_batcurve.cpp test_power.cpp test_bootbutton.cpp test_screenlock.cpp test_trainingtouch.cpp test_halfscale.cpp test_clockzone.cpp test_btpolicy.cpp test_btheap.cpp \
            $(SRC_DIR)/pet.cpp $(SRC_DIR)/i18n.cpp $(SRC_DIR)/screenlock.cpp $(SRC_DIR)/trainingtouch.cpp $(SRC_DIR)/clockzone.cpp
 
-.PHONY: all run clean asan
-all: run
+.PHONY: all run clean asan national
+all: run national
+
+# the national Pokedex of the Apple Watch build: same pet.cpp, other dex table
+NATIONAL_SOURCES := main.cpp shim/shim.cpp test_national.cpp \
+           $(SRC_DIR)/pet.cpp $(SRC_DIR)/i18n.cpp $(SRC_DIR)/clockzone.cpp
+national: $(NATIONAL_SOURCES) $(SRC_DIR)/watch/Engine/dex_national.h
+	@mkdir -p $(BUILD)
+	$(CXX) $(CXXFLAGS) -DTAMAPOKE_NATIONAL_DEX=1 -I shim -I $(SRC_DIR)/watch/Engine -o $(BUILD)/tamapoke_national $(NATIONAL_SOURCES) $(LDFLAGS)
+	@./$(BUILD)/tamapoke_national $(FILTER)
 
 $(BIN): $(SOURCES) framework.h $(SRC_DIR)/bootbutton.h $(SRC_DIR)/screenlock.h $(SRC_DIR)/trainingtouch.h $(SRC_DIR)/halfscale.h $(SRC_DIR)/clockzone.h $(SRC_DIR)/btpolicy.h $(SRC_DIR)/btheap.h shim/Arduino.h shim/Preferences.h
 	@mkdir -p $(BUILD)

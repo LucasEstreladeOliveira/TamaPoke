@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TamaPoke Link</title>
+<style>
+  :root {
+    --bg: #f3f1ec; --panel: #ffffff; --ink: #24242c; --muted: #6f6e78; --line: #e4e1da;
+    --accent: #e0574f; --accent-ink: #fff; --good: #3f9b5a; --warn: #c98a1b; --slot: #f7f5f0;
+    --up: #d4503f; --down: #3f74d4; --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #17171c; --panel: #212129; --ink: #ecebf1; --muted: #9c9aa8; --line: #33323d;
+            --slot: #2a2a33; --up: #ff8a7a; --down: #8ab0ff; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+  header { display: flex; align-items: center; gap: 16px; padding: 14px 24px; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 5; }
+  header h1 { font-size: 18px; margin: 0; letter-spacing: .2px; }
+  header h1 span { color: var(--accent); }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+  .chip { font-size: 12px; padding: 4px 10px; border-radius: 99px; background: var(--slot); color: var(--muted); white-space: nowrap; }
+  .chip.ok { color: var(--good); }
+  .chip.bad { color: var(--accent); }
+  main { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr); gap: 20px; padding: 20px 24px 40px; max-width: 1400px; margin: 0 auto; }
+  @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
+  section.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin-bottom: 20px; }
+  section.panel h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+  section.panel h2 .sp { flex: 1; }
+  .grid { display: grid; gap: 8px; }
+  .party { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .box { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .team { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tile { position: relative; background: var(--slot); border: 2px solid transparent; border-radius: 12px; aspect-ratio: 1 / 1.05; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 4px; cursor: pointer; min-width: 0; transition: border-color .12s, transform .12s; }
+  .tile:hover { border-color: var(--line); }
+  .tile.sel { border-color: var(--accent); }
+  .tile.empty { cursor: default; opacity: .55; }
+  .tile.empty:hover { border-color: transparent; }
+  .tile img, .tile .ph { width: 56%; aspect-ratio: 1; object-fit: contain; image-rendering: pixelated; border-radius: 10px; }
+  .ph { display: flex; align-items: center; justify-content: center; background: var(--line); color: var(--muted); font-weight: 700; }
+  .tile .nm { font-size: 12px; font-weight: 600; margin-top: 4px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tile .lv { font-size: 11px; color: var(--muted); }
+  .tile .badge { position: absolute; top: 4px; right: 6px; font-size: 12px; }
+  .tile .off { position: absolute; top: 4px; left: 6px; font-size: 11px; color: var(--muted); }
+  .boxbar { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .boxbar select { flex: 1; }
+  button, select, input { font: inherit; color: inherit; }
+  button { border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 6px 12px; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--muted); }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  select, input[type=text] { border: 1px solid var(--line); background: var(--slot); border-radius: 10px; padding: 6px 10px; }
+  .list { display: flex; flex-direction: column; gap: 8px; }
+  .row { display: flex; align-items: center; gap: 10px; background: var(--slot); border-radius: 12px; padding: 8px 10px; }
+  .row img, .row .ph { width: 40px; height: 40px; border-radius: 8px; object-fit: contain; }
+  .row .t { flex: 1; min-width: 0; }
+  .row .t b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .t small { color: var(--muted); }
+  .muted { color: var(--muted); }
+  .empty-note { color: var(--muted); font-size: 13px; padding: 6px 2px; }
+  .detail { display: grid; grid-template-columns: 120px 1fr; gap: 16px; }
+  .detail .big { width: 120px; height: 120px; border-radius: 16px; background: var(--slot); display: flex; align-items: center; justify-content: center; }
+  .detail .big img { width: 104px; height: 104px; object-fit: contain; image-rendering: pixelated; }
+  .detail h3 { margin: 0; font-size: 20px; }
+  .facts { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin-top: 8px; font-size: 13px; }
+  .facts dt { color: var(--muted); }
+  .facts dd { margin: 0; }
+  table.stats { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 13px; }
+  table.stats th { text-align: left; color: var(--muted); font-weight: 500; padding: 3px 6px; }
+  table.stats td { padding: 3px 6px; font-variant-numeric: tabular-nums; }
+  table.stats td.bar { width: 40%; }
+  .bar i { display: block; height: 6px; border-radius: 3px; background: var(--good); }
+  .up { color: var(--up); } .down { color: var(--down); }
+  .moves { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .moves span { background: var(--slot); border-radius: 8px; padding: 3px 9px; font-size: 12px; }
+  .actions { margin-top: 14px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .reason { color: var(--muted); font-size: 12px; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 10; max-width: 80vw; }
+  .toast.show { opacity: 1; }
+  .log { font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 3px; }
+  .notice { background: var(--slot); border-radius: 12px; padding: 12px 14px; color: var(--muted); }
+  .notice b { color: var(--ink); }
+  .paths { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; margin-top: 10px; }
+  details summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+  code { font-size: 12px; background: var(--slot); padding: 1px 5px; border-radius: 5px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>TamaPoke <span>Link</span></h1>
+  <div class="chips" id="chips"></div>
+</header>
+<main>
+  <div>
+    <section class="panel" id="savePanel">
+      <h2>Your save <span class="sp"></span><span id="trainer" class="muted" style="text-transform:none;letter-spacing:0"></span></h2>
+      <div id="saveBody"></div>
+    </section>
+  </div>
+  <div>
+    <section class="panel" id="detailPanel">
+      <h2>Details</h2>
+      <div id="detail" class="empty-note">Pick a Pokémon to see its summary.</div>
+    </section>
+    <section class="panel">
+      <h2>On the watch <span class="sp"></span><span id="synced" class="muted" style="text-transform:none;letter-spacing:0"></span></h2>
+      <div id="team"></div>
+    </section>
+    <section class="panel">
+      <h2>On the way to the watch</h2>
+      <div id="outbox"></div>
+    </section>
+    <section class="panel">
+      <h2>Back from the watch <span class="sp"></span><button id="depositAll" hidden>Put all in boxes</button></h2>
+      <div id="inbox"></div>
+    </section>
+    <section class="panel">
+      <h2>Activity</h2>
+      <div id="log" class="log"></div>
+      <details style="margin-top:12px"><summary>Files and watch connection</summary><div id="files"></div></details>
+    </section>
+  </div>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+const SPRITES = 'https://raw.githubusercontent.com/PMDCollab/SpriteCollab/master/portrait/';
+const STATS = ['HP', 'Atk', 'Def', 'SpA', 'SpD', 'Spe'];
+let S = null, box = 0, sel = decodeURIComponent(location.hash.slice(1)) || null, busy = false;  // #party:0 preselects
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function portrait(n, shiny) {
+  const d = String(n).padStart(4, '0');
+  return SPRITES + d + (shiny ? '/0000/0001/Normal.png' : '/Normal.png');
+}
+function img(n, shiny, name) {
+  if (!n) return `<div class="ph">?</div>`;
+  const alt = esc((name || '?').slice(0, 2));
+  return `<img src="${portrait(n, shiny)}" alt="" loading="lazy" onerror="this.outerHTML='<div class=&quot;ph&quot;>${alt}</div>'">`;
+}
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 3200);
+}
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : {
+    method: 'POST', headers: {'Content-Type': 'application/json', 'X-TamaPoke': '1'}, body: JSON.stringify(body)});
+  const j = await r.json().catch(() => ({error: 'no answer'}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+async function act(path, body, ok) {
+  if (busy) return;
+  busy = true;
+  try { await api(path, body); if (ok) toast(ok); sel = null; await load(); }
+  catch (e) { toast(e.message); }
+  finally { busy = false; render(); }
+}
+function ago(t) {
+  if (!t) return 'never';
+  const s = Date.now() / 1000 - t;
+  if (s < 60) return 'just now';
+  if (s < 3600) return Math.floor(s / 60) + ' min ago';
+  if (s < 86400) return Math.floor(s / 3600) + ' h ago';
+  return Math.floor(s / 86400) + ' d ago';
+}
+const label = p => p.nickname || p.speciesName;
+const gender = g => g === 'F' ? '♀' : g === 'M' ? '♂' : '';
+
+function tile(p, key, extra = '') {
+  if (!p) return `<div class="tile empty">${extra}</div>`;
+  const s = sel === key ? ' sel' : '';
+  return `<div class="tile${s}" data-key="${esc(key)}" title="${esc(p.speciesName)}">
+    ${extra}${p.shiny ? '<span class="badge">✨</span>' : ''}
+    ${p.egg ? '<div class="ph">🥚</div>' : img(p.species, p.shiny, label(p))}
+    <div class="nm">${esc(p.egg ? 'Egg' : label(p))}</div>
+    <div class="lv">${p.egg ? '' : 'Lv ' + p.level + ' ' + gender(p.gender)}</div></div>`;
+}
+
+function render() {
+  if (!S) return;
+  const sv = S.save, w = S.watch;
+  // chips
+  const chips = [];
+  chips.push(sv.error ? `<span class="chip bad">Save not found</span>` : `<span class="chip ok">Save: ${esc(sv.path.split('/').pop())}</span>`);
+  chips.push(w ? `<span class="chip ${Date.now()/1000 - w.at < 600 ? 'ok' : ''}">Watch synced ${ago(w.at)}</span>` : `<span class="chip">Watch hasn't synced yet</span>`);
+  $('chips').innerHTML = chips.join('');
+  // save
+  if (sv.error) {
+    $('trainer').textContent = '';
+    $('saveBody').innerHTML = `<div class="notice"><b>${esc(sv.error)}</b><br>The page looks for <code>roms/nds/saves/…Boundless….sav</code> on a plugged-in SD card, and the ROM next to it. You can also choose the files under “Files and watch connection”.</div>`;
+  } else {
+    const tr = sv.trainer;
+    $('trainer').textContent = `${tr.name} · ID ${String(tr.tid).padStart(5, '0')}`;
+    const party = Array.from({length: 6}, (_, i) => tile(sv.party[i], 'party:' + i));
+    const names = sv.boxNames.map((n, i) => {
+      const c = sv.boxes[i].filter(Boolean).length;
+      return `<option value="${i}" ${i === box ? 'selected' : ''}>${esc(n)} (${c})</option>`;
+    }).join('');
+    const slots = sv.boxes[box].map((p, i) => tile(p, `box:${box}:${i}`));
+    $('saveBody').innerHTML = `
+      <div class="muted" style="margin-bottom:8px">Party</div>
+      <div class="grid party">${party.join('')}</div>
+      <div class="boxbar" style="margin-top:16px">
+        <button id="prevBox" aria-label="Previous box">‹</button>
+        <select id="boxSel">${names}</select>
+        <button id="nextBox" aria-label="Next box">›</button>
+      </div>
+      <div class="grid box">${slots.join('')}</div>`;
+    $('boxSel').onchange = e => { box = +e.target.value; render(); };
+    $('prevBox').onclick = () => { box = (box + 23) % 24; render(); };
+    $('nextBox').onclick = () => { box = (box + 1) % 24; render(); };
+  }
+  // watch team
+  const team = (w && w.team) || [];
+  $('synced').textContent = w ? 'as of ' + ago(w.at) : '';
+  if (!team.length) {
+    $('team').innerHTML = `<div class="empty-note">Open TamaPoke on the watch, swipe past your last Pokémon and tap Sync with PC. Its team shows up here.</div>`;
+  } else {
+    const recalled = new Set(S.recalls.map(r => r.slot));
+    $('team').innerHTML = `<div class="grid team">${team.map(p => {
+      const key = 'watch:' + p.slot;
+      const q = {species: p.species, speciesName: p.speciesName || '', nickname: p.name, level: p.level, shiny: p.shiny, egg: p.isEgg};
+      return tile(q, key, recalled.has(p.slot) ? '<span class="off">↩︎ to PC</span>' : (p.fromSave ? '<span class="off" title="From your save">💾</span>' : ''));
+    }).join('')}</div>
+    <p class="muted" style="font-size:12px;margin:10px 0 0">Tap one to bring it to the PC; it leaves the watch at its next sync.</p>`;
+  }
+  // outbox
+  $('outbox').innerHTML = S.outbox.length ? `<div class="list">${S.outbox.map(o => `
+    <div class="row">${img(o.species, o.shiny, label(o))}
+      <div class="t"><b>${esc(label(o))}</b><small>Lv ${o.level} · waiting for the watch to sync</small></div>
+      <button data-cancel="${esc(o.id)}">Put back</button></div>`).join('')}</div>`
+    : `<div class="empty-note">Pick a Pokémon in your save and choose “Send to watch”. It waits here until the watch syncs (it syncs when TamaPoke opens), as long as the team has room.</div>`;
+  // inbox
+  $('depositAll').hidden = S.inbox.length < 2 || !!sv.error;
+  $('inbox').innerHTML = S.inbox.length ? `<div class="list">${S.inbox.map(i => `
+    <div class="row">${img(i.species, i.shiny, i.nick || i.speciesName)}
+      <div class="t"><b>${esc(i.nick || i.speciesName)}${i.shiny ? ' ✨' : ''}</b><small>${i.nick && i.nick !== i.speciesName ? esc(i.speciesName) + ' · ' : ''}Lv ${i.level} · ${i.fromSave ? 'back home' : 'raised on the watch'}</small></div>
+      <button class="primary" data-deposit="${esc(i.id)}" ${sv.error ? 'disabled' : ''}>Put in box</button></div>`).join('')}</div>`
+    : `<div class="empty-note">Pokémon sent from the watch (Status → Send to PC) land here. Then put them in a box of your save.</div>`;
+  // log + files
+  $('log').innerHTML = S.log.length ? S.log.map(l => `<div>${esc(new Date(l.at * 1000).toLocaleString())} — ${esc(l.text)}</div>`).join('') : '<div>Nothing yet.</div>';
+  const L = S.link;
+  $('files').innerHTML = `
+    <div class="paths">
+      <span class="muted">Save</span><input type="text" id="savePath" placeholder="found automatically on the SD card" value="${esc(S.paths.save || '')}"><button id="setSave">Use</button>
+      <span class="muted">ROM</span><input type="text" id="romPath" placeholder="found automatically next to the save" value="${esc(S.paths.rom || '')}"><button id="setRom">Use</button>
+    </div>
+    <p class="muted" style="font-size:12px">The watch reaches this Mac at <code>${esc(L.host || '?')}</code> / <code>${esc(L.ip || '?')}</code>, port ${L.port}, on the same Wi-Fi.
+    ${L.configured ? '' : 'Run <code>python3 link/server.py --watch-config</code> and rebuild the watch app to connect it.'}
+    Every save written is backed up first in <code>~/Library/Application Support/TamaPoke Link/backups</code>.</p>`;
+  $('setSave').onclick = () => act('/api/settings', {savePath: $('savePath').value}, 'Saved');
+  $('setRom').onclick = () => act('/api/settings', {romPath: $('romPath').value}, 'Saved');
+  renderDetail();
+}
+
+function find(key) {
+  if (!key || !S) return null;
+  const [k, a, b] = key.split(':');
+  if (k === 'party') return S.save.party && S.save.party[+a];
+  if (k === 'box') return S.save.boxes && S.save.boxes[+a][+b];
+  if (k === 'watch') return ((S.watch && S.watch.team) || []).find(p => p.slot === +a);
+  return null;
+}
+
+function renderDetail() {
+  const p = find(sel);
+  if (!p) { $('detail').className = 'empty-note'; $('detail').textContent = 'Pick a Pokémon to see its summary.'; return; }
+  $('detail').className = '';
+  if (sel.startsWith('watch:')) {
+    const recalled = S.recalls.some(r => r.slot === p.slot);
+    $('detail').innerHTML = `<div class="detail"><div class="big">${p.isEgg ? '🥚' : img(p.species, p.shiny, p.name)}</div>
+      <div><h3>${esc(p.name)}</h3><div class="muted">${esc(p.speciesName || '')} · Lv ${p.level}${p.fromSave ? ' · from your save' : ' · raised on the watch'}</div>
+      <div class="actions">${p.isEgg ? '<span class="reason">Eggs stay on the watch until they hatch.</span>' :
+        recalled ? `<button data-uncall="${p.slot}">Keep it on the watch</button><span class="reason">It comes to the PC at the next sync.</span>` :
+        `<button class="primary" data-recall="${p.slot}">Bring to PC</button><span class="reason">${p.fromSave ? 'Its level and evolutions from the watch come with it.' : 'It joins your save as a new Pokémon, with you as its trainer.'}</span>`}</div></div></div>`;
+    return;
+  }
+  const up = p.natureUp, down = p.natureDown;
+  const rows = STATS.map((n, i) => `<tr><th class="${i === up ? 'up' : i === down ? 'down' : ''}">${n}${i === up ? ' ▲' : i === down ? ' ▼' : ''}</th>
+    <td>${p.base[i]}</td><td>${p.ivs[i]}</td><td>${p.evs[i]}</td><td><b>${p.stats[i]}</b></td>
+    <td class="bar"><i style="width:${Math.min(100, p.stats[i] / 3.2)}%"></i></td></tr>`).join('');
+  $('detail').innerHTML = `<div class="detail"><div class="big">${img(p.species, p.shiny, label(p))}</div><div>
+    <h3>${esc(label(p))} ${gender(p.gender)} ${p.shiny ? '✨' : ''}</h3>
+    <div class="muted">${esc(p.speciesName)} · Lv ${p.level}</div>
+    <dl class="facts"><dt>Nature</dt><dd>${esc(p.nature)}</dd><dt>Ability</dt><dd>${esc(p.ability)}</dd>
+      <dt>Item</dt><dd>${esc(p.item || '—')}</dd><dt>Trainer</dt><dd>${esc(p.ot)}</dd><dt>EXP</dt><dd>${p.exp.toLocaleString()}</dd></dl>
+    <div class="moves">${p.moves.map(m => `<span>${esc(m)}</span>`).join('')}</div></div></div>
+    <table class="stats"><tr><th></th><th>Base</th><th>IV</th><th>EV</th><th>Stat</th><th></th></tr>${rows}</table>
+    <div class="actions"><button class="primary" data-send="${esc(sel)}" ${p.canSend ? '' : 'disabled'}>Send to watch</button>
+      <span class="reason">${esc(p.reason || 'It leaves the save now (a backup is made) and goes to the watch at its next sync.')}</span></div>`;
+}
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-key],[data-send],[data-cancel],[data-deposit],[data-recall],[data-uncall]');
+  if (!t) return;
+  if (t.dataset.key) {
+    sel = sel === t.dataset.key ? null : t.dataset.key; render();
+    if (sel && window.innerWidth <= 980) $('detailPanel').scrollIntoView({behavior: 'smooth'});
+    return;
+  }
+  if (t.dataset.send) {
+    const [k, a, b] = t.dataset.send.split(':');
+    act('/api/send-to-watch', {where: k === 'party' ? ['party', +a] : ['box', +a, +b]}, 'Waiting for the watch to sync');
+  }
+  if (t.dataset.cancel) act('/api/outbox/cancel', {id: t.dataset.cancel}, 'Back in your box');
+  if (t.dataset.deposit) act('/api/inbox/deposit', {ids: [t.dataset.deposit], box}, 'Put in your box');
+  if (t.dataset.recall) act('/api/watch-recall', {slot: +t.dataset.recall}, 'It comes to the PC at the next sync');
+  if (t.dataset.uncall) act('/api/recall/cancel', {slot: +t.dataset.uncall}, 'It stays on the watch');
+});
+$('depositAll').onclick = () => act('/api/inbox/deposit', {ids: S.inbox.map(i => i.id), box}, 'All put away');
+
+let lastJSON = '';
+async function load() {
+  try {
+    const next = await api('/api/state'), txt = JSON.stringify(next);
+    if (txt === lastJSON) return;   // unchanged: don't redraw (keeps menus open)
+    lastJSON = txt; S = next; render();
+  }
+  catch (e) { $('chips').innerHTML = `<span class="chip bad">${esc(e.message)}</span>`; }
+}
+load();
+setInterval(() => { if (!busy && document.visibilityState === 'visible') load(); }, 5000);
+</script>
+</body>
+</html>

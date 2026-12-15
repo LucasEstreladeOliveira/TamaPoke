@@ -354,6 +354,11 @@ static inline const char *dexName(int16_t dex) {
   return n ? n : DEX_TBL[dex].name;
 }
 
+// evoluciones ramificadas: el juego elige la rama que falte en la pokedex
+struct DexBranch { int16_t from, to; };
+static const DexBranch DEX_BRANCHES[] = { {133, 134}, {133, 135}, {133, 136} };
+#define NUM_DEX_BRANCHES 3
+
 // el primer huevo de la partida: iniciales clasicos
 static const int16_t CLASSIC_DEX[] = { 1, 4, 7, 25, 133 };
 #define NUM_CLASSIC_DEX 5

@@ -1,0 +1,436 @@
+import SwiftUI
+import UserNotifications
+import WatchKit
+
+/// Owns the game loop around the C++ engine: ticks it while the app is on
+/// screen, applies the time spent away when it comes back (Pet::syncClock, the
+/// same path the board uses after being switched off) and saves when it leaves.
+@MainActor
+final class GameStore: ObservableObject {
+    static let shared = GameStore()
+
+    @Published private(set) var state = PetState()      // the pet on screen
+    @Published private(set) var team: [PetState] = []   // every slot, in order
+    @Published private(set) var activeSlot = 0
+    @Published private(set) var visitors: [Visitor?] = []   // per slot: from the game save
+    @Published private(set) var link = LinkStatus()
+
+    struct LinkStatus: Equatable {
+        var syncing = false
+        var lastSync: Date?
+        var message: String?     // what happened, or what went wrong
+        var failed = false
+        var waiting = 0          // sent from the PC but the team is full
+    }
+    private var lastAutoSync = Date.distantPast
+
+    static let maxTeam = Int(TP_MAX_SLOTS)
+
+    private var timer: Timer?
+    private var started = false
+    private var lastClockSync = Date.distantPast
+    private var prefetched: Set<String> = []
+
+    // MARK: lifecycle
+
+    func start() {
+        guard !started else { return }
+        started = true
+        tp_set_sfx_handler { id in Haptics.play(id) }
+        tp_set_active(true)
+        tp_begin()
+        #if DEBUG
+        if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-slot"),
+           i + 1 < ProcessInfo.processInfo.arguments.count, let n = Int32(ProcessInfo.processInfo.arguments[i + 1]) {
+            tp_set_active_slot(n)  // screenshots: -slot 2
+        }
+        if ProcessInfo.processInfo.arguments.contains("-sleep") {  // screenshots: put the pet to bed
+            var c = TPState()
+            tp_get_state(&c)
+            if !c.sleeping && !c.isEgg { tp_toggle_sleep() }
+        }
+        #endif
+        syncClock()
+        refresh()
+        startTimer()
+        autoSync()
+    }
+
+    func setActive(_ active: Bool) {
+        guard started else { return }
+        if active {
+            tp_set_active(true)
+            syncClock()
+            refresh()
+            startTimer()
+            Reminders.cancel()
+            autoSync()
+        } else {
+            syncClock()  // persists the clock: the next launch counts only the real gap
+            tp_flush_save()
+            tp_set_active(false)
+            timer?.invalidate()
+            timer = nil
+            Reminders.schedule(team: team.map { ($0, name(of: $0)) })
+        }
+    }
+
+    private func startTimer() {
+        guard timer == nil else { return }
+        let t = Timer(timeInterval: 0.25, repeats: true) { _ in
+            MainActor.assumeIsolated { GameStore.shared.step() }
+        }
+        RunLoop.main.add(t, forMode: .common)
+        timer = t
+    }
+
+    private func step() {
+        tp_update()
+        if Date().timeIntervalSince(lastClockSync) > 60 { syncClock() }
+        refresh()
+    }
+
+    private func syncClock() {
+        tp_sync_clock(UInt32(Date().timeIntervalSince1970))
+        lastClockSync = Date()
+    }
+
+    func refresh() {
+        let n = Int(tp_slot_count())
+        var all: [PetState] = []
+        for i in 0..<n {
+            var c = TPState()
+            tp_get_slot_state(Int32(i), &c)
+            all.append(PetState(c))
+        }
+        let active = Int(tp_active_slot())
+        if all.count != team.count || zip(all, team).contains(where: { $0.visitor != $1.visitor || $0.species != $1.species }) {
+            loadVisitors(count: all.count)
+        }
+        if all != team { team = all }
+        if active != activeSlot { activeSlot = active }
+        if all[active] != state { state = all[active] }
+        ComplicationBridge.shared.update(state, name: name(of: state))
+        prefetchUpcoming()
+    }
+
+    /// Download ahead what is about to be needed: the egg's species and the
+    /// current one's evolutions, so hatching and evolving work offline.
+    private func prefetchUpcoming() {
+        let lib = SpriteLibrary.shared
+        for s in team {
+            let key = "\(s.species)/\(s.eggSpecies)/\(s.shiny)/\(s.eggShiny)"
+            guard prefetched.insert(key).inserted else { continue }
+            if s.isEgg {
+                lib.prefetch(Int(s.eggSpecies), shiny: s.eggShiny)
+            } else {
+                lib.prefetch(Int(s.species), shiny: s.shiny)
+                for e in Dex.evolutions(Int(s.species)) { lib.prefetch(e, shiny: s.shiny) }
+            }
+        }
+    }
+
+    // MARK: derived
+
+    var nick: String { state.nick }
+
+    var speciesName: String { state.isEgg ? "Egg" : Dex.name(Int(state.species)) }
+    var displayName: String { name(of: state) }
+    func name(of s: PetState) -> String {
+        if !s.nick.isEmpty { return s.nick }
+        return s.isEgg ? "Egg" : Dex.name(Int(s.species))
+    }
+
+    // MARK: team
+
+    /// A new egg can join once the first partner has hatched, up to six.
+    var canAddToTeam: Bool { team.count < Self.maxTeam && state.registered > 0 }
+
+    // MARK: TamaPoke Link (the game save on the Mac)
+
+    private func loadVisitors(count: Int) {
+        var out: [Visitor?] = []
+        var buf = [CChar](repeating: 0, count: 16 * 1024)
+        for i in 0..<count {
+            let n = tp_slot_extra(Int32(i), &buf, buf.count)
+            var v: Visitor?
+            if n > 0, n < buf.count {
+                let data = Data(bytes: buf, count: Int(n))
+                v = try? JSONDecoder().decode(Visitor.self, from: data)
+            }
+            out.append(v)
+        }
+        if out != visitors { visitors = out }
+    }
+
+    /// The save record of the pet in a slot, if it came from the game.
+    func visitor(at slot: Int) -> Visitor? {
+        guard slot < visitors.count, slot < team.count, team[slot].visitor else { return nil }
+        return visitors[slot]
+    }
+
+    var linkConfigured: Bool { LinkConfig.isConfigured }
+
+    private var receivedIds: [String] {
+        get { UserDefaults.standard.stringArray(forKey: "link.received") ?? [] }
+        set { UserDefaults.standard.set(Array(newValue.suffix(100)), forKey: "link.received") }
+    }
+
+    private func autoSync() {
+        guard LinkConfig.isConfigured, Date().timeIntervalSince(lastAutoSync) > 90 else { return }
+        lastAutoSync = Date()
+        Task { await syncWithPC(quiet: true) }
+    }
+
+    /// Tell the Mac what's on the watch, take in Pokémon it sent (while there's
+    /// room) and send the ones it asked for.
+    func syncWithPC(quiet: Bool = false) async {
+        guard !link.syncing else { return }
+        link.syncing = true
+        defer { link.syncing = false }
+        let entries = teamEntries()
+        let have = Array(Set(visitors.compactMap { $0?.id } + receivedIds))
+        do {
+            let reply = try await LinkClient.post("/api/watch/sync", LinkClient.SyncBody(team: entries, have: have),
+                                                  as: LinkClient.SyncReply.self)
+            var arrived: [String] = []
+            var names: [String] = []
+            let keep = activeSlot
+            for v in reply.outbox where !have.contains(v.id) {
+                guard team.count < Self.maxTeam else { break }
+                let nick = v.nicknamed ? Self.clip(v.nickname) : ""
+                let slot = Int(tp_add_visitor(Int16(v.species), UInt16(clamping: v.level), v.shiny, nick,
+                                              UInt32(Date().timeIntervalSince1970)))
+                guard slot >= 0 else { break }
+                if let json = try? JSONEncoder().encode(v), let s = String(data: json, encoding: .utf8) {
+                    tp_slot_set_extra(Int32(slot), s)
+                }
+                receivedIds = receivedIds + [v.id]
+                arrived.append(v.id)
+                names.append(v.nicknamed ? v.nickname : v.speciesName)
+                refresh()
+            }
+            if !arrived.isEmpty {
+                tp_set_active_slot(Int32(keep))  // the home screen pages to arrivals itself
+                refresh()
+                Haptics.play(4)
+                _ = try? await LinkClient.post("/api/watch/ack", LinkClient.Ack(ids: arrived, team: teamEntries()),
+                                               as: LinkClient.OK.self)
+            }
+            var sent: [String] = []
+            // slots shift as pets leave: highest first
+            for r in reply.recalls.sorted(by: { $0.slot > $1.slot }) where r.slot < team.count {
+                let s = team[r.slot]
+                guard !s.isEgg, Int(s.species) == r.species else { continue }
+                let n = name(of: s)
+                if (try? await deposit(slot: r.slot)) == true { sent.append(n) }
+            }
+            if !sent.isEmpty {
+                _ = try? await LinkClient.post("/api/watch/ack", LinkClient.Ack(ids: [], team: teamEntries()),
+                                               as: LinkClient.OK.self)
+            }
+            link.waiting = reply.outbox.filter { !have.contains($0.id) && !arrived.contains($0.id) }.count
+            link.lastSync = Date()
+            link.failed = false
+            var parts: [String] = []
+            if !names.isEmpty { parts.append(names.joined(separator: ", ") + " arrived!") }
+            if !sent.isEmpty { parts.append(sent.joined(separator: ", ") + " went to the PC.") }
+            if link.waiting > 0 { parts.append("\(link.waiting) waiting: make room in the team.") }
+            link.message = parts.isEmpty ? (quiet ? link.message : "All synced.") : parts.joined(separator: " ")
+        } catch {
+            if !quiet || link.lastSync == nil {
+                link.failed = true
+                link.message = error.localizedDescription
+            }
+        }
+    }
+
+    private func teamEntries() -> [LinkClient.TeamEntry] {
+        team.enumerated().map { i, s in
+            LinkClient.TeamEntry(slot: i, species: s.isEgg ? 0 : Int(s.species), name: name(of: s),
+                                 level: Int(s.level), shiny: s.shiny, isEgg: s.isEgg, fromSave: s.visitor)
+        }
+    }
+
+    /// Send a pet to the PC; it leaves the team once the Mac has it.
+    func sendToPC(slot: Int) async -> Bool {
+        guard !link.syncing else { return false }
+        link.syncing = true
+        defer { link.syncing = false }
+        do {
+            let n = team.indices.contains(slot) ? name(of: team[slot]) : ""
+            guard try await deposit(slot: slot) else { return false }
+            link.failed = false
+            link.message = "\(n) went to the PC."
+            link.lastSync = Date()
+            Haptics.play(4)
+            return true
+        } catch {
+            link.failed = true
+            link.message = error.localizedDescription
+            return false
+        }
+    }
+
+    private func deposit(slot: Int) async throws -> Bool {
+        guard team.indices.contains(slot), !team[slot].isEgg else { return false }
+        let s = team[slot]
+        let v = visitor(at: slot)
+        // a stable id, so a retry after a lost answer doesn't make a copy
+        var id = v?.id
+        if id == nil {
+            var buf = [CChar](repeating: 0, count: 256)
+            let n = tp_slot_extra(Int32(slot), &buf, buf.count)
+            let stored = n > 0 ? String(cString: buf) : ""
+            if stored.hasPrefix("pending:") {
+                id = String(stored.dropFirst(8))
+            } else {
+                id = "watch-" + UUID().uuidString
+                tp_slot_set_extra(Int32(slot), "pending:" + id!)
+            }
+        }
+        let body = LinkClient.Deposit(id: id!, slot: slot, species: Int(s.species), level: Int(s.level), shiny: s.shiny,
+                                      nick: s.nick, genes: s.genes, bond: Int(s.bond), raw: v?.raw)
+        _ = try await LinkClient.post("/api/watch/deposit", body, as: LinkClient.OK.self)
+        // still the same pet in that slot? (the team can't change while we wait, but be sure)
+        guard team.indices.contains(slot), team[slot].species == s.species else { return true }
+        tp_remove_slot(Int32(slot), UInt32(Date().timeIntervalSince1970))
+        refresh()
+        loadVisitors(count: team.count)
+        return true
+    }
+
+    private static func clip(_ name: String) -> String {
+        var out = ""
+        for ch in name {
+            if (out + String(ch)).utf8.count > 11 { break }
+            out.append(ch)
+        }
+        return out
+    }
+
+    func select(slot: Int) {
+        tp_set_active_slot(Int32(slot))
+        refresh()
+    }
+
+    @discardableResult
+    func addToTeam() -> Bool {
+        let i = tp_add_slot(UInt32(Date().timeIntervalSince1970))
+        refresh()
+        if i >= 0 { Haptics.play(4) }
+        return i >= 0
+    }
+    var canCare: Bool { !state.isEgg && !state.sleeping && state.ceremony == 0 }
+
+    // MARK: actions
+
+    private func act(_ f: () -> Void) {
+        f()
+        refresh()
+    }
+
+    func feedBerry(_ color: Int) { act { tp_feed_berry(UInt8(color)) }; Haptics.play(1) }
+    func feedCandy() { act { tp_feed_candy() }; Haptics.play(1) }
+    func playResult(_ score: Int) { act { tp_play_result(UInt16(clamping: score)) } }
+    func trainStrength(_ hits: Int) -> Int {
+        let g = tp_train_strength(UInt16(clamping: hits))
+        refresh()
+        return Int(g)
+    }
+    func toggleSleep() { act { tp_toggle_sleep() } }
+    func clean() { act { tp_clean() }; Haptics.play(0) }
+    func caress() {
+        guard canCare else { return }
+        act { tp_caress() }
+        Haptics.play(3)
+    }
+    func eggTap() { act { tp_egg_tap() }; Haptics.play(0) }
+    func chooseStarter(_ dex: Int) {
+        act { tp_choose_starter(Int16(dex)) }
+        Reminders.requestPermission()
+    }
+    func evolve() { act { tp_evolve() } }
+    func declineEvolve() { act { tp_decline_evolve() } }
+    func farewell() { act { tp_farewell() } }
+    func declineFarewell() { act { tp_decline_farewell() } }
+    func runaway() { act { tp_runaway() } }
+    func release() { act { tp_release() } }
+
+    /// The board keeps 11 bytes of UTF-8 for the nickname: cut on a character boundary.
+    func rename(_ name: String) {
+        var out = ""
+        for ch in name.trimmingCharacters(in: .whitespacesAndNewlines) {
+            if (out + String(ch)).utf8.count > 11 { break }
+            out.append(ch)
+        }
+        act { tp_rename(out) }
+    }
+}
+
+/// The board's sound effects (audio.h) as wrist taps.
+enum Haptics {
+    nonisolated static func play(_ sfx: UInt8) {
+        let type: WKHapticType
+        switch sfx {
+        case 0, 1, 2, 3: type = .click
+        case 4, 6: type = .success
+        case 5: type = .notification
+        case 7: type = .failure
+        case 8: type = .directionDown
+        case 9: type = .directionUp
+        default: return
+        }
+        if Thread.isMainThread {
+            MainActor.assumeIsolated { WKInterfaceDevice.current().play(type) }
+        } else {
+            DispatchQueue.main.async { WKInterfaceDevice.current().play(type) }
+        }
+    }
+}
+
+/// Local notifications while the app is closed: the board beeps on screen; a
+/// watch app is suspended most of the time, so it taps your wrist instead.
+enum Reminders {
+    static func requestPermission() {
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+    }
+
+    static func cancel() {
+        UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
+    }
+
+    static func schedule(team: [(PetState, String)]) {
+        cancel()
+        for (i, (s, name)) in team.enumerated() { schedule(for: s, name: name, slot: i) }
+    }
+
+    private static func schedule(for s: PetState, name: String, slot: Int) {
+        guard s.ceremony == 0, !s.awaitingStarter else { return }
+        if s.isEgg {
+            // an egg hatches on its own after 3 minutes
+            let left = max(1, 3 - Int(s.ageMinutes))
+            add(id: "hatch-\(slot)", title: "An egg is hatching!", body: "Come and meet who's inside.", minutes: left)
+            return
+        }
+        guard !s.sleeping else { return }
+        // awake: food drops 2 per minute
+        if s.fullness > 30 {
+            add(id: "hungry-\(slot)", title: "\(name) is hungry", body: "Time for a berry.",
+                minutes: (Int(s.fullness) - 30) / 2)
+        }
+        if s.poops < 3 {
+            add(id: "clean-\(slot)", title: "\(name) needs a bath", body: "It's getting messy in there.", minutes: 4 * 60)
+        }
+    }
+
+    private static func add(id: String, title: String, body: String, minutes: Int) {
+        guard minutes > 0 else { return }
+        let c = UNMutableNotificationContent()
+        c.title = title
+        c.body = body
+        c.sound = .default
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: TimeInterval(minutes * 60), repeats: false)
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: c, trigger: trigger))
+    }
+}

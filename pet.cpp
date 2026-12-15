@@ -1,9 +1,9 @@
 #include "pet.h"
-#include "dex.h"
+#include "dexsel.h"
 #include "audio.h"
 
-void Pet::begin() {
-  prefs.begin("tamapoke", false);
+void Pet::begin(const char *ns) {
+  prefs.begin(ns, false);
   if (!prefs.getBool("init", false)) {
     prefs.putBool("init", true);
     newEgg();
@@ -17,6 +17,7 @@ void Pet::begin() {
 }
 
 void Pet::newEgg() {
+  visitor = false;
   ceremony = CER_NONE;
   neglectTicks = 0;
   weight = 0;
@@ -208,22 +209,35 @@ void Pet::flushSave() {
 }
 
 // quedan miembros sin registrar en la linea evolutiva de esta base?
-bool Pet::lineHasUnregistered(int16_t base) const {
-  int16_t cur = base;
-  for (int guard = 0; cur >= 1 && cur <= 151 && guard < 6; guard++) {
-    if (!isRegistered(cur)) return true;
-    if (cur == DEX_EEVEE) {
-      for (int16_t b = 134; b <= 136; b++)
-        if (!isRegistered(b)) return true;
-      return false;
-    }
-    cur = DEX_TBL[cur].evolvesTo;
+// Destinos de una evolucion ramificada (Eevee y, en la dex nacional, Gloom,
+// Tyrogue, Kirlia...). 0 si la especie no se ramifica.
+#define MAX_BRANCHES 12
+static int dexBranches(int16_t from, int16_t *out) {
+  int n = 0;
+  for (int i = 0; i < NUM_DEX_BRANCHES && n < MAX_BRANCHES; i++)
+    if (DEX_BRANCHES[i].from == from) out[n++] = DEX_BRANCHES[i].to;
+  return n;
+}
+
+static bool lineUnregistered(const Pet &p, int16_t cur, int depth) {
+  if (cur < 1 || cur > DEX_COUNT || depth >= 6) return false;
+  if (!p.isRegistered(cur)) return true;
+  int16_t br[MAX_BRANCHES];
+  int n = dexBranches(cur, br);
+  if (n > 0) {
+    for (int i = 0; i < n; i++)
+      if (lineUnregistered(p, br[i], depth + 1)) return true;
+    return false;
   }
-  return false;
+  return lineUnregistered(p, DEX_TBL[cur].evolvesTo, depth + 1);
+}
+
+bool Pet::lineHasUnregistered(int16_t base) const {
+  return lineUnregistered(*this, base, 0);
 }
 
 uint8_t Pet::eggRarity() const {
-  return (eggTarget >= 1 && eggTarget <= 151) ? DEX_TBL[eggTarget].rarity : R_COMUN;
+  return (eggTarget >= 1 && eggTarget <= DEX_COUNT) ? DEX_TBL[eggTarget].rarity : R_COMUN;
 }
 
 // elige la especie del huevo: tirada de rareza (mejorada por una despedida
@@ -248,9 +262,9 @@ int16_t Pet::pickEggSpecies() {
   // si la pokedex del tier esta completa, vale cualquiera del tier
   for (int pass = 0; pass < 2; pass++) {
     for (int t = tier; t >= R_COMUN; t--) {
-      int16_t cand[80];
+      int16_t cand[DEX_COUNT];
       int n = 0;
-      for (int16_t d = 1; d <= 151 && n < 80; d++) {
+      for (int16_t d = 1; d <= DEX_COUNT; d++) {
         if (DEX_TBL[d].rarity != t) continue;
         if (pass == 0 && !lineHasUnregistered(d)) continue;
         cand[n++] = d;
@@ -262,7 +276,7 @@ int16_t Pet::pickEggSpecies() {
 }
 
 void Pet::registerSpecies(int16_t dex) {
-  if (dex < 1 || dex > 151) return;
+  if (dex < 1 || dex > DEX_COUNT) return;
   dexReg[(dex - 1) >> 3] |= (1 << ((dex - 1) & 7));
   if (shiny) dexShinyReg[(dex - 1) >> 3] |= (1 << ((dex - 1) & 7));
 }
@@ -279,6 +293,12 @@ void Pet::registerCare() {
   uint32_t d = today();
   // sin reloj, o ya conto hoy. Un dia antes tambien: el reloj iba adelantado, paso la medianoche y
   // al ponerlo en hora volvio a ser ayer; ese dia ya se conto (sin esto la racha volvia a 1)
+  // el tope diario de vinculo es de cada mascota: se renueva con el dia aunque la
+  // racha (del jugador) ya se haya contado hoy cuidando a otra (reloj: varias mascotas)
+  if (d && d != bondDay) {
+    bondDay = d;
+    bondToday = 0;
+  }
   if (d == 0 || d == lastCareDay || d + 1 == lastCareDay) return;
   if (lastCareDay == 0 || d == lastCareDay + 1) {
     streak++;
@@ -349,7 +369,7 @@ uint16_t Pet::speStat() const {
 
 uint16_t Pet::registeredCount() const {
   uint16_t n = 0;
-  for (int i = 1; i <= 151; i++)
+  for (int i = 1; i <= DEX_COUNT; i++)
     if (isRegistered(i)) n++;
   return n;
 }
@@ -357,14 +377,14 @@ uint16_t Pet::registeredCount() const {
 // forma final que ya cumplio su ciclo (7 dias): lista para despedirse. La
 // despedida la dispara el usuario con el boton (no salta sola, para que la vea)
 bool Pet::canFarewellNow() const {
-  return !isEgg() && !sleeping && ceremony == CER_NONE &&
+  return !isEgg() && !visitor && !sleeping && ceremony == CER_NONE &&
          DEX_TBL[speciesId].evolvesTo == 0 && ageMinutes >= FAREWELL_AGE_MIN;
 }
 
 // abandono total durante 1h: lista para escaparse. La dispara el usuario con el
 // boton (final triste); cuidarla un solo tick la salva (neglectTicks se resetea)
 bool Pet::canRunawayNow() const {
-  return !isEgg() && !sleeping && ceremony == CER_NONE && neglectTicks >= RUNAWAY_TICKS;
+  return !isEgg() && !visitor && !sleeping && ceremony == CER_NONE && neglectTicks >= RUNAWAY_TICKS;
 }
 
 void Pet::startFarewell() {
@@ -393,6 +413,45 @@ void Pet::release() {
   ceremonyUntil = millis() + CEREMONY_MS;
   heartUntil = ceremonyUntil;
   sfxPlay(SFX_BYE);
+  save();
+}
+
+// watch app: a Pokemon arriving from a game save, at its own level
+void Pet::adoptVisitor(int16_t dex, uint16_t lvl, bool shy, const char *name) {
+  if (dex < 1 || dex > DEX_COUNT) return;
+  visitor = true;
+  ceremony = CER_NONE;
+  neglectTicks = 0;
+  starterPick = false;
+  eggTaps = 0;
+  speciesId = dex;
+  prevSpeciesId = -1;
+  shiny = shy;
+  if (lvl < 1) lvl = 1;
+  if (lvl > 100) lvl = 100;
+  ageMinutes = (uint32_t)(lvl - 1) * MINUTES_PER_LEVEL;
+  fullness = 80;
+  joy = 80;
+  energy = 80;
+  hygiene = 100;
+  poops = 0;
+  weight = 0;
+  careMistakes = 0;
+  mistakeCooldown = 0;
+  sleeping = false;
+  geneAtk = geneDef = geneSpe = 100;
+  trAtk = trDef = trSpe = 0;
+  berryKnown = false;
+  bond = 0;
+  bondToday = 0;
+  medals = 0;
+  newMedal = 0;
+  evoDeclinedLv = 0;
+  farDeclinedAge = 0;
+  strncpy(nick, name ? name : "", sizeof(nick) - 1);
+  nick[sizeof(nick) - 1] = 0;
+  registerSpecies(speciesId);
+  sfxPlay(SFX_HATCH);
   save();
 }
 
@@ -432,13 +491,15 @@ void Pet::evolve() {
   const DexEntry &d = DEX_TBL[speciesId];
   prevSpeciesId = speciesId;
   int16_t next = d.evolvesTo;
-  if (speciesId == DEX_EEVEE) {
-    // rama de Eevee: prefiere la evolucion que falte en la pokedex
-    int16_t opts[3];
+  int16_t br[MAX_BRANCHES];
+  int nb = dexBranches(speciesId, br);
+  if (nb > 0) {
+    // evolucion ramificada (Eevee...): prefiere la rama que falte en la pokedex
+    int16_t opts[MAX_BRANCHES];
     int n = 0;
-    for (int16_t b = 134; b <= 136; b++)
-      if (!isRegistered(b)) opts[n++] = b;
-    next = n > 0 ? opts[random(n)] : (int16_t)(134 + random(3));
+    for (int i = 0; i < nb; i++)
+      if (!isRegistered(br[i])) opts[n++] = br[i];
+    next = n > 0 ? opts[random(n)] : br[random(nb)];
   }
   speciesId = next;
   registerSpecies(speciesId);
@@ -609,6 +670,7 @@ void Pet::save() {
   prefs.putUShort("ghi", gameHi);
   prefs.putUShort("shi", strHi);
   prefs.putString("nick", nick);
+  prefs.putBool("vis", visitor);
 }
 
 void Pet::load() {
@@ -661,6 +723,7 @@ void Pet::load() {
   gameHi = prefs.getUShort("ghi", 0);
   strHi = prefs.getUShort("shi", 0);
   prefs.getString("nick", nick, sizeof(nick));
+  visitor = prefs.getBool("vis", false);
   // siembra: la mascota actual cuenta como criada (guardados antiguos)
   if (speciesId >= 1) registerSpecies(speciesId);
 }

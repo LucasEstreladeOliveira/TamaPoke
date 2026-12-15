@@ -1,0 +1,95 @@
+import SwiftUI
+
+@main
+struct TamaPokeApp: App {
+    @StateObject private var game = GameStore.shared
+    @StateObject private var sprites = SpriteLibrary.shared
+    @Environment(\.scenePhase) private var phase
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environmentObject(game)
+                .environmentObject(sprites)
+                .onAppear { game.start() }
+        }
+        .onChange(of: phase) { _, p in game.setActive(p == .active) }
+    }
+}
+
+/// Vertical pages, swiped with the Digital Crown: home (swipe sideways for the
+/// rest of the team), care, status, Pokedex.
+struct RootView: View {
+    @EnvironmentObject var game: GameStore
+    @State private var tab: Tab = RootView.initialTab
+
+    enum Tab: String, Hashable { case home, care, status, dex }
+
+    /// Debug builds accept `-tab care|status|dex` (screenshots from the simulator).
+    private static var initialTab: Tab {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-tab"), i + 1 < args.count, let t = Tab(rawValue: args[i + 1]) { return t }
+        #endif
+        return .home
+    }
+
+    var body: some View {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-widgets") {
+            ComplicationGallery()  // screenshots of the complication
+        } else {
+            pages
+        }
+        #else
+        pages
+        #endif
+    }
+
+    private var pages: some View {
+        NavigationStack {
+            TabView(selection: $tab) {
+                HomeView().tag(Tab.home)
+                CareView(tab: $tab).tag(Tab.care)
+                StatusView().tag(Tab.status)
+                DexView().tag(Tab.dex)
+            }
+            .tabViewStyle(.verticalPage)
+        }
+        .fullScreenCover(isPresented: .constant(game.state.awaitingStarter)) {
+            StarterView()
+        }
+    }
+}
+
+#if DEBUG
+import WidgetKit
+
+/// Debug only (`-widgets`): the complication in every face slot, from the
+/// same files the widget extension reads.
+struct ComplicationGallery: View {
+    @EnvironmentObject var game: GameStore
+
+    var body: some View {
+        let d = ComplicationStore.load()
+        let img = d.flatMap { ComplicationStore.image(asleep: $0.sleeping && !$0.isEgg) }
+        ScrollView {
+            VStack(spacing: 10) {
+                HStack(spacing: 10) {
+                    ComplicationView(family: .accessoryCircular, data: d, image: img)
+                        .frame(width: 50, height: 50).background(Circle().fill(.white.opacity(0.12)))
+                    ComplicationView(family: .accessoryCorner, data: d, image: img)
+                        .frame(width: 32, height: 32)
+                }
+                ComplicationView(family: .accessoryRectangular, data: d, image: img)
+                    .frame(width: 180, height: 56)
+                    .padding(6).background(RoundedRectangle(cornerRadius: 10).fill(.white.opacity(0.12)))
+                ComplicationView(family: .accessoryInline, data: d, image: img).font(.footnote)
+                Text(ComplicationStore.folder == nil ? "No App Group" : "images: \(d?.images ?? "-")")
+                    .font(.system(size: 9)).foregroundStyle(.secondary)
+            }
+        }
+        .onAppear { game.start() }
+    }
+}
+#endif

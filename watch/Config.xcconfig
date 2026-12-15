@@ -1,0 +1,17 @@
+// Signing settings. Put your own values in Signing.xcconfig next to this file
+// (it is gitignored and overrides these), or fill them in here.
+//   TAMAPOKE_TEAM: your Apple Developer Team ID (Xcode > Settings > Accounts,
+//                  a free personal team works too). Leave empty to pick it in Xcode.
+//   TAMAPOKE_BUNDLE_ID: must be unique to you, e.g. com.yourname.tamapoke.watch
+TAMAPOKE_TEAM =
+TAMAPOKE_BUNDLE_ID = com.yourname.tamapoke.watch
+
+// TamaPoke Link (trading with a game save): `python3 link/server.py --watch-config`
+// writes Link.xcconfig with your Mac's address and the link's token. Without it
+// the watch app simply has no link.
+TAMAPOKE_LINK_HOST =
+TAMAPOKE_LINK_IP =
+TAMAPOKE_LINK_PORT = 8642
+TAMAPOKE_LINK_TOKEN =
+#include? "Link.xcconfig"
+#include? "Signing.xcconfig"

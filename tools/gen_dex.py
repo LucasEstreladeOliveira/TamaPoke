@@ -100,6 +100,11 @@ def main():
         "  return n ? n : DEX_TBL[dex].name;\n"
         "}\n\n")
 
+    out.append(
+        "// evoluciones ramificadas: el juego elige la rama que falte en la pokedex\n"
+        "struct DexBranch { int16_t from, to; };\n"
+        "static const DexBranch DEX_BRANCHES[] = { {133, 134}, {133, 135}, {133, 136} };\n"
+        "#define NUM_DEX_BRANCHES 3\n\n")
     out.append("// el primer huevo de la partida: iniciales clasicos\n")
     out.append("static const int16_t CLASSIC_DEX[] = { %s };\n" % ", ".join(map(str, CLASSIC)))
     out.append(f"#define NUM_CLASSIC_DEX {len(CLASSIC)}\n")
