@@ -85,6 +85,7 @@ without a connection. Downloaded sprites can be cleared on the Status page.
 | `App/Views/` | SwiftUI screens and minigames |
 | `Resources/Sprites/` | bundled starter sprites (`../tools/fetch_watch_sprites.py`) |
 | `Resources/Scenes/` | pixel-art habitats, 6 biomes × day/dusk/night + drifting clouds (`../tools/make_watch_scenes.py`) |
+| `Resources/Assets.xcassets/AppIcon.appiconset/` | the pixel-art app icon (`../tools/make_watch_icon.py`) |
 
 The firmware build doesn't change. `../dexsel.h` picks `dex.h` (151) unless the
 compiler gets `-DTAMAPOKE_NATIONAL_DEX=1`, which only the watch project passes.
@@ -94,6 +95,7 @@ Regenerate:
 ```bash
 python3 tools/gen_dex_national.py     # national dex (downloads PokeAPI CSVs + SpriteCollab tracker)
 python3 tools/fetch_watch_sprites.py  # bundled starter sprites
+python3 tools/make_watch_icon.py      # app icon
 python3 tools/make_watch_scenes.py    # habitat backgrounds (--preview sheet.png for a contact sheet)
 cd watch && xcodegen generate         # project from project.yml (optional: the .xcodeproj is checked in)
 make -C test                          # board tests + national-dex tests
