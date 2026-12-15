@@ -200,13 +200,21 @@ actor SpriteStore {
         let key = Self.key(dex: dex, shiny: shiny)
         let folder: URL
         if let f = Self.localFolder(key) { folder = f } else { folder = try await Self.download(key, session: session) }
+        await Self.fetchOffsetsIfMissing(key, folder: folder)
         let data = try AnimData(xml: Data(contentsOf: folder.appendingPathComponent("AnimData.xml")))
         var out: [PetAction: [SpriteAnimation]] = [:]
         for action in actions {
             guard let anim = data.anims[action.animName],
                   let png = try? Data(contentsOf: folder.appendingPathComponent("\(anim.sheet)-Anim.png")),
                   let sheet = PMDDecoder.cgImage(png) else { continue }
-            let rows = (0..<8).compactMap { PMDDecoder.slice(sheet: sheet, anim: anim, row: $0) }
+            // with what an outfit needs to move with it (the Park)
+            let offsets = Self.offsetsFile(anim.sheet, folder: folder, key: key)
+                .flatMap { try? Data(contentsOf: $0) }.flatMap(PMDDecoder.cgImage)
+            let rows = (0..<8).compactMap { r -> SpriteAnimation? in
+                guard var a = PMDDecoder.slice(sheet: sheet, anim: anim, row: r) else { return nil }
+                PMDDecoder.dress(&a, anim: anim, row: r, offsets: offsets)
+                return a
+            }
             if rows.count == 8 { out[action] = rows }
         }
         guard out[.idle] != nil else { throw SpriteError.noIdle }

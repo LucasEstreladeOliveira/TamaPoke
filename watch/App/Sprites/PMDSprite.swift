@@ -178,11 +178,7 @@ enum PMDDecoder {
             guard let sheet = images[sheetName] else { continue }
             guard var a = slice(sheet: sheet, anim: anim, row: row ?? action.row) else { continue }
             if row == nil {   // what's worn moves with it (not needed in battle)
-                a.tops = a.frames.map { columnTops($0, width: anim.width, height: anim.height) }
-                if let png = offsets[sheetName], let o = cgImage(png),
-                   let m = markers(sheet: o, anim: anim, row: action.row, count: a.frames.count) {
-                    a.heads = m.heads; a.centres = m.centres; a.hands = m.hands
-                }
+                dress(&a, anim: anim, row: action.row, offsets: offsets[sheetName].flatMap(cgImage))
             }
             out[action] = a
         }
@@ -196,6 +192,15 @@ enum PMDDecoder {
             }
         }
         return SpriteSet(animations: out)
+    }
+
+    /// What an outfit needs to move with this animation: the top of the body in
+    /// each frame, and the offsets sheet's markers when there is one.
+    static func dress(_ a: inout SpriteAnimation, anim: AnimData.Anim, row: Int, offsets: CGImage?) {
+        a.tops = a.frames.map { columnTops($0, width: anim.width, height: anim.height) }
+        if let o = offsets, let m = markers(sheet: o, anim: anim, row: row, count: a.frames.count) {
+            a.heads = m.heads; a.centres = m.centres; a.hands = m.hands
+        }
     }
 
     /// Each column's top opaque row, centre-relative (`Int16.max`: empty).

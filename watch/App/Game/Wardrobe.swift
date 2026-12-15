@@ -130,17 +130,22 @@ struct OutfitMotion {
     private let idle: SpriteAnimation, anim: SpriteAnimation, frame: Int
 
     init?(idle: SpriteAnimation, anim: SpriteAnimation, t: Double) {
-        guard !idle.heads.isEmpty, !idle.centres.isEmpty else { return nil }
-        let i = anim.index(at: t)
-        guard anim.heads.indices.contains(i), anim.centres.indices.contains(i) else { return nil }
+        guard !idle.tops.isEmpty || !idle.heads.isEmpty else { return nil }
         self.idle = idle
         self.anim = anim
-        frame = i
+        frame = anim.index(at: t)
     }
 
     private func moved(_ now: CGPoint, _ then: CGPoint) -> CGSize { CGSize(width: now.x - then.x, height: now.y - then.y) }
-    private var head: CGSize { moved(anim.heads[frame], idle.heads[0]) }
-    private var body: CGSize { moved(anim.centres[frame], idle.centres[0]) }
+    // without markers (nothing known but the outline), only hats move
+    private var head: CGSize {
+        guard let h0 = idle.heads.first, anim.heads.indices.contains(frame) else { return .zero }
+        return moved(anim.heads[frame], h0)
+    }
+    private var body: CGSize {
+        guard let c0 = idle.centres.first, anim.centres.indices.contains(frame) else { return .zero }
+        return moved(anim.centres[frame], c0)
+    }
 
     /// In sprite pixels, for an accessory placed at `p`.
     func offset(_ p: PlacedAccessory) -> CGSize {
