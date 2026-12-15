@@ -194,6 +194,8 @@ def parse(plain):
         'evs': [evs_game[g] for g in _GAME_ORDER],
         'ivs': [ivs_game[g] for g in _GAME_ORDER],
         'moves': list(struct.unpack_from('<4H', plain, 0x28)),
+        'pp': list(plain[0x30:0x34]),
+        'ppUps': list(plain[0x34:0x38]),
         'egg': bool(ivword & (1 << 30)),
         'nicknamed': bool(ivword & (1 << 31)),
         'female': bool(flags & 2),

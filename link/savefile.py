@@ -86,10 +86,13 @@ class SaveError(Exception):
 
 
 class Save:
-    def __init__(self, path):
+    def __init__(self, path=None, data=None):
+        """A save on disk (path), or one sent by the DSi app (data, with no path)."""
         self.path = path
-        with open(path, 'rb') as f:
-            self.data = bytearray(f.read())
+        if data is None:
+            with open(path, 'rb') as f:
+                data = f.read()
+        self.data = bytearray(data)
         self.validate()
 
     # ---- structure ----------------------------------------------------------
@@ -248,10 +251,15 @@ class Save:
 
     # ---- writing ------------------------------------------------------------
 
-    def write(self, backup_dir):
-        """Back up the file on disk, then write this one over it (both copies, sealed)."""
+    def sealed(self):
+        """The whole file after the changes: both copies and the seal updated, checked."""
         self._seal()
         self.validate()
+        return bytes(self.data)
+
+    def write(self, backup_dir):
+        """Back up the file on disk, then write this one over it (both copies, sealed)."""
+        self.sealed()
         os.makedirs(backup_dir, exist_ok=True)
         stamp = time.strftime('%Y%m%d-%H%M%S')
         name = os.path.splitext(os.path.basename(self.path))[0]

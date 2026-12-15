@@ -1,0 +1,414 @@
+#include "store.h"
+
+#include <ctype.h>
+#include <dirent.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <sys/stat.h>
+#include <time.h>
+
+#include "link.h"
+
+#define MAX_BACKUPS 10
+
+static char root[64] = "sd:/";
+
+int store_init(const char *r)
+{
+    if (r)
+        snprintf(root, sizeof(root), "%s", r);
+    char p[128];
+    snprintf(p, sizeof(p), "%stamapoke", root);
+    mkdir(p, 0777);
+    snprintf(p, sizeof(p), "%stamapoke/backups", root);
+    mkdir(p, 0777);
+    snprintf(p, sizeof(p), "%stamapoke/portraits", root);
+    mkdir(p, 0777);
+    snprintf(p, sizeof(p), "%stamapoke/sprites", root);
+    mkdir(p, 0777);
+    snprintf(p, sizeof(p), "%stamapoke/maps", root);
+    mkdir(p, 0777);
+    struct stat st;
+    snprintf(p, sizeof(p), "%stamapoke", root);
+    return stat(p, &st) == 0 ? 0 : -1;
+}
+
+const char *store_root(void)
+{
+    return root;
+}
+
+static int ends_with_sav(const char *name)
+{
+    size_t n = strlen(name);
+    return n > 4 && strcasecmp(name + n - 4, ".sav") == 0;
+}
+
+static int skip_dir(const char *name)
+{
+    static const char *skip[] = { "_nds", "_gba", "private", "title", "shared1", "shared2", "sys", "tmp",
+                                  "tamapoke", "photo", "DCIM", "System Volume Information", NULL };
+    if (name[0] == '.')
+        return 1;
+    for (int i = 0; skip[i]; i++)
+        if (strcasecmp(name, skip[i]) == 0)
+            return 1;
+    return 0;
+}
+
+static void scan(const char *dir, int depth, SaveFile *out, int max, int *n)
+{
+    DIR *d = opendir(dir);
+    if (!d)
+        return;
+    struct dirent *e;
+    while ((e = readdir(d)) && *n < max) {
+        if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0)
+            continue;
+        char path[512];
+        size_t dl = strlen(dir);
+        snprintf(path, sizeof(path), "%s%s%s", dir, dl && dir[dl - 1] == '/' ? "" : "/", e->d_name);
+        struct stat st;
+        if (stat(path, &st) != 0)
+            continue;
+        if (S_ISDIR(st.st_mode)) {
+            if (depth < 4 && !skip_dir(e->d_name))
+                scan(path, depth + 1, out, max, n);
+        } else if (ends_with_sav(e->d_name) && st.st_size >= 0x80000 &&   // DS saves big enough for a Gen 5 game
+                   strlen(path) < sizeof(out[0].path)) {
+            SaveFile *s = &out[(*n)++];
+            memcpy(s->path, path, strlen(path) + 1);
+            snprintf(s->name, sizeof(s->name), "%s", e->d_name);
+            s->size = (long)st.st_size;
+        }
+    }
+    closedir(d);
+}
+
+static int has_word(const char *s, const char *w)
+{
+    size_t n = strlen(w);
+    for (; *s; s++)
+        if (strncasecmp(s, w, n) == 0)
+            return 1;
+    return 0;
+}
+
+static int save_rank(const SaveFile *s)
+{
+    return has_word(s->name, "boundless") ? 0 : has_word(s->name, "pokemon") || has_word(s->name, "black 2") ? 1 : 2;
+}
+
+static int cmp_saves(const void *a, const void *b)
+{
+    const SaveFile *x = a, *y = b;
+    int d = save_rank(x) - save_rank(y);
+    return d ? d : strcasecmp(x->name, y->name);
+}
+
+int saves_scan(SaveFile *out, int max)
+{
+    int n = 0;
+    scan(root, 0, out, max, &n);
+    qsort(out, (size_t)n, sizeof(*out), cmp_saves);
+    return n;
+}
+
+uint8_t *file_load(const char *path, size_t *size)
+{
+    FILE *f = fopen(path, "rb");
+    if (!f)
+        return NULL;
+    fseek(f, 0, SEEK_END);
+    long n = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    uint8_t *buf = n > 0 ? malloc((size_t)n) : NULL;
+    if (buf && fread(buf, 1, (size_t)n, f) != (size_t)n) {
+        free(buf);
+        buf = NULL;
+    }
+    fclose(f);
+    if (buf)
+        *size = (size_t)n;
+    return buf;
+}
+
+int file_crc(const char *path, uint32_t *crc, size_t *size)
+{
+    FILE *f = fopen(path, "rb");
+    if (!f)
+        return -1;
+    static uint8_t chunk[16384];
+    uint32_t c = 0;
+    size_t total = 0, k;
+    while ((k = fread(chunk, 1, sizeof(chunk), f)) > 0) {
+        c = crc32_update(c, chunk, k);
+        total += k;
+    }
+    int err = ferror(f);
+    fclose(f);
+    if (err)
+        return -1;
+    *crc = c;
+    *size = total;
+    return 0;
+}
+
+int file_write_changes(const char *path, const uint8_t *cur, const uint8_t *next, size_t n)
+{
+    FILE *f = fopen(path, "r+b");
+    if (!f)
+        return -1;
+    int ok = 1;
+    const size_t step = 512;   // the card's sector: write whole sectors that changed
+    for (size_t i = 0; i < n && ok; i += step) {
+        size_t len = n - i < step ? n - i : step;
+        if (memcmp(cur + i, next + i, len) == 0)
+            continue;
+        size_t j = i + len;   // extend over the following changed sectors
+        while (j < n) {
+            size_t l2 = n - j < step ? n - j : step;
+            if (memcmp(cur + j, next + j, l2) == 0)
+                break;
+            j += l2;
+        }
+        ok = fseek(f, (long)i, SEEK_SET) == 0 && fwrite(next + i, 1, j - i, f) == j - i;
+        i = j - step;
+    }
+    if (fflush(f) != 0)
+        ok = 0;
+    if (fclose(f) != 0)
+        ok = 0;
+    return ok ? 0 : -1;
+}
+
+int file_write_all(const char *path, const void *data, size_t n)
+{
+    FILE *f = fopen(path, "wb");
+    if (!f)
+        return -1;
+    int ok = fwrite(data, 1, n, f) == n;
+    if (fclose(f) != 0)
+        ok = 0;
+    return ok ? 0 : -1;
+}
+
+static int cmp_str(const void *a, const void *b)
+{
+    return strcmp(*(char *const *)a, *(char *const *)b);
+}
+
+int backup_save(const char *save_name, const uint8_t *data, size_t n)
+{
+    char stem[96], dir[128], path[256];
+    snprintf(stem, sizeof(stem), "%s", save_name);
+    char *dot = strrchr(stem, '.');
+    if (dot)
+        *dot = '\0';
+    snprintf(dir, sizeof(dir), "%stamapoke/backups", root);
+    time_t t = time(NULL);
+    struct tm *tm = localtime(&t);
+    char stamp[32] = "0";
+    if (tm)
+        strftime(stamp, sizeof(stamp), "%Y%m%d-%H%M%S", tm);
+    snprintf(path, sizeof(path), "%s/%s %s.sav", dir, stem, stamp);
+    for (int k = 2; k < 100; k++) {   // several writes in one second keep every backup
+        struct stat st;
+        if (stat(path, &st) != 0)
+            break;
+        snprintf(path, sizeof(path), "%s/%s %s-%d.sav", dir, stem, stamp, k);
+    }
+    if (file_write_all(path, data, n) != 0)
+        return -1;
+
+    // keep the newest MAX_BACKUPS of this save
+    char *names[256];
+    int count = 0;
+    DIR *d = opendir(dir);
+    if (d) {
+        struct dirent *e;
+        size_t sl = strlen(stem);
+        while ((e = readdir(d)) && count < 256)
+            if (strncmp(e->d_name, stem, sl) == 0 && e->d_name[sl] == ' ' && ends_with_sav(e->d_name))
+                names[count++] = strdup(e->d_name);
+        closedir(d);
+    }
+    qsort(names, (size_t)count, sizeof(char *), cmp_str);
+    for (int i = 0; i < count; i++) {
+        if (i < count - MAX_BACKUPS) {
+            snprintf(path, sizeof(path), "%s/%s", dir, names[i]);
+            remove(path);
+        }
+        free(names[i]);
+    }
+    return 0;
+}
+
+static void trim(char *s)
+{
+    size_t n = strlen(s);
+    while (n && isspace((unsigned char)s[n - 1]))
+        s[--n] = '\0';
+    size_t i = 0;
+    while (s[i] && isspace((unsigned char)s[i]))
+        i++;
+    memmove(s, s + i, strlen(s + i) + 1);
+}
+
+static void path_of(char *out, size_t n, const char *file)
+{
+    snprintf(out, n, "%stamapoke/%s", root, file);
+}
+
+int settings_load(Settings *s)
+{
+    memset(s, 0, sizeof(*s));
+    s->port = 8642;
+    char p[128], line[320];
+    path_of(p, sizeof(p), "link.ini");
+    FILE *f = fopen(p, "r");
+    if (!f)
+        return -1;
+    while (fgets(line, sizeof(line), f)) {
+        char *eq = strchr(line, '=');
+        if (line[0] == '#' || !eq)
+            continue;
+        *eq = '\0';
+        char *k = line, *v = eq + 1;
+        trim(k);
+        trim(v);
+        if (strcmp(k, "host") == 0)
+            snprintf(s->host, sizeof(s->host), "%s", v);
+        else if (strcmp(k, "port") == 0)
+            s->port = atoi(v) ? atoi(v) : 8642;
+        else if (strcmp(k, "token") == 0)
+            snprintf(s->token, sizeof(s->token), "%s", v);
+        else if (strcmp(k, "save") == 0)
+            snprintf(s->save, sizeof(s->save), "%s", v);
+    }
+    fclose(f);
+    return 0;
+}
+
+int settings_save(const Settings *s)
+{
+    char p[128];
+    path_of(p, sizeof(p), "link.ini");
+    FILE *f = fopen(p, "w");
+    if (!f)
+        return -1;
+    fprintf(f, "# TamaPoke Link for DSi: how to reach the Mac. Written by link/server.py --ds-setup.\n"
+               "host=%s\nport=%d\ntoken=%s\nsave=%s\n", s->host, s->port, s->token, s->save);
+    return fclose(f) == 0 ? 0 : -1;
+}
+
+int journal_load(Journal *j)
+{
+    memset(j, 0, sizeof(*j));
+    char p[128], line[320];
+    path_of(p, sizeof(p), "journal.txt");
+    FILE *f = fopen(p, "r");
+    if (!f)
+        return 0;
+    while (fgets(line, sizeof(line), f)) {
+        char *eq = strchr(line, '=');
+        if (!eq)
+            continue;
+        *eq = '\0';
+        char *v = eq + 1;
+        trim(v);
+        if (strcmp(line, "op") == 0)
+            snprintf(j->op, sizeof(j->op), "%s", v);
+        else if (strcmp(line, "save") == 0)
+            snprintf(j->save, sizeof(j->save), "%s", v);
+        else if (strcmp(line, "crc") == 0)
+            j->crc = (uint32_t)strtoul(v, NULL, 16);
+        else if (strcmp(line, "written") == 0)
+            j->written = atoi(v);
+    }
+    fclose(f);
+    return j->op[0] != '\0';
+}
+
+int journal_save(const Journal *j)
+{
+    char p[128];
+    path_of(p, sizeof(p), "journal.txt");
+    FILE *f = fopen(p, "w");
+    if (!f)
+        return -1;
+    fprintf(f, "op=%s\nsave=%s\ncrc=%08lx\nwritten=%d\n", j->op, j->save, (unsigned long)j->crc, j->written);
+    return fclose(f) == 0 ? 0 : -1;
+}
+
+void journal_clear(void)
+{
+    char p[128];
+    path_of(p, sizeof(p), "journal.txt");
+    remove(p);
+}
+
+static void asset_path(char *out, size_t n, const char *kind, int species, int shiny)
+{
+    snprintf(out, n, "%stamapoke/%s/%04d%s.bin", root, kind, species, shiny ? "s" : "");
+}
+
+static long asset_load(const char *kind, int species, int shiny, void *buf, size_t n)
+{
+    char p[128];
+    asset_path(p, sizeof(p), kind, species, shiny);
+    FILE *f = fopen(p, "rb");
+    if (!f)
+        return -1;
+    long k = (long)fread(buf, 1, n, f);
+    fclose(f);
+    return k;
+}
+
+static int asset_store(const char *kind, int species, int shiny, const void *buf, size_t n)
+{
+    char p[128];
+    asset_path(p, sizeof(p), kind, species, shiny);
+    return file_write_all(p, buf, n);
+}
+
+long portrait_load(int species, int shiny, void *buf, size_t n)
+{
+    return asset_load("portraits", species, shiny, buf, n);
+}
+
+int portrait_store(int species, int shiny, const void *buf, size_t n)
+{
+    return asset_store("portraits", species, shiny, buf, n);
+}
+
+long sprite_load(int species, int shiny, void *buf, size_t n)
+{
+    return asset_load("sprites", species, shiny, buf, n);
+}
+
+int sprite_store(int species, int shiny, const void *buf, size_t n)
+{
+    return asset_store("sprites", species, shiny, buf, n);
+}
+
+long map_load(const char *name, void *buf, size_t n)
+{
+    char p[128];
+    snprintf(p, sizeof(p), "%stamapoke/maps/%s.bin", root, name);
+    FILE *f = fopen(p, "rb");
+    if (!f)
+        return -1;
+    long k = (long)fread(buf, 1, n, f);
+    fclose(f);
+    return k;
+}
+
+int map_store(const char *name, const void *buf, size_t n)
+{
+    char p[128];
+    snprintf(p, sizeof(p), "%stamapoke/maps/%s.bin", root, name);
+    return file_write_all(p, buf, n);
+}

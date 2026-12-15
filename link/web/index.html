@@ -185,6 +185,7 @@ function render() {
   const chips = [];
   chips.push(sv.error ? `<span class="chip bad">Save not found</span>` : `<span class="chip ok">Save: ${esc(sv.path.split('/').pop())}</span>`);
   chips.push(w ? `<span class="chip ${Date.now()/1000 - w.at < 600 ? 'ok' : ''}">Watch synced ${ago(w.at)}</span>` : `<span class="chip">Watch hasn't synced yet</span>`);
+  if (S.ds) chips.push(`<span class="chip ${Date.now()/1000 - S.ds.at < 120 ? 'ok' : ''}" title="${esc(S.ds.save)}">DSi ${Date.now()/1000 - S.ds.at < 120 ? 'connected' : 'seen ' + ago(S.ds.at)}${S.dsPending ? ' · saving' : ''}</span>`);
   $('chips').innerHTML = chips.join('');
   // save
   if (sv.error) {

@@ -4,7 +4,7 @@ expands the species, move and ability lists).
 
 Everything comes from the user's own ROM: species names (and from them the
 mapping between the hack's species numbers and the national dex), base stats,
-growth rates, abilities, learnsets, move/ability/item/nature names and move PP.
+growth rates, abilities, learnsets, move/ability/item/nature names, move PP and types.
 The result is cached as JSON next to the rest of the link's data, so the ROM
 is only needed the first time.
 """
@@ -213,6 +213,7 @@ def extract(rom_path, national_names):
             'learnsets': [_learnset(x) for x in learn],
             'moves': gen5_text(txt[TXT_MOVES]),
             'movePP': [m[5] if len(m) > 5 else 0 for m in movedata],
+            'moveType': [m[0] if m else -1 for m in movedata],   # 0 Normal ... 16 Dark, 17 Fairy
             'abilities': gen5_text(txt[TXT_ABILITIES]),
             'items': gen5_text(txt[TXT_ITEMS]),
             'natures': gen5_text(txt[TXT_NATURES])[:25],
@@ -230,9 +231,9 @@ def load(rom_path, national_names, cache_dir):
     if os.path.exists(cache):
         with open(cache, encoding='utf-8') as f:
             data = json.load(f)
-        if data.get('version') == CACHE_VERSION:
+        if data.get('version') == CACHE_VERSION and 'moveType' in data:
             return data
-    data = extract(rom_path, national_names)
+    data = extract(rom_path, national_names)   # new, or cached before move types were kept
     tmp = cache + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as f:
         json.dump(data, f, ensure_ascii=False)

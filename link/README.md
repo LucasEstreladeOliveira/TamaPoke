@@ -47,6 +47,25 @@ free box slot.
     IVs and its nature are random.
   - Its friendship includes its bond.
 
+## On the DSi
+
+[TamaPoke Link for DSi](../ds/README.md) does the same from the DSi, over Wi-Fi,
+with the SD card left in the DSi: pick the save, then send, bring back and put
+away Pokémon from its two screens. The Mac still runs this server, and the DSi
+talks to it. The DSi also has a Pokédex (where to find each Pokémon, on a map,
+and how it evolves): the server reads it from the hack's official docs, which
+`link/dex.py` downloads at most once a week into the data folder, and draws the
+maps with `link/dexmap.py`.
+
+```
+ds/build.sh                          # build the DSi app (Docker)
+python3 link/server.py --ds-setup    # with the DSi's SD card in the Mac: app + settings onto the card
+```
+
+The page shows when the DSi last connected. A change the DSi is in the middle of
+writing is held until it finishes: the watch doesn't get that Pokémon, and the
+page can't move it.
+
 ## Safety
 
 - **Backups:** every write first copies the save to
@@ -60,7 +79,8 @@ free box slot.
   the data kept in its own save area). Every write updates both copies and the
   seal, or the game reports the save as corrupted.
 - **Access:** only this Mac can use the page. The watch's calls need a secret token
-  that's built into the watch app.
+  that's built into the watch app, and the DSi's need its own token, from
+  `tamapoke/link.ini` on its card.
 - **Where it works:** use the page while the SD card is in the Mac, and put the card
   back in the DSi before you play.
 

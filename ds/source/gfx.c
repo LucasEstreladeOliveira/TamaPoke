@@ -1,0 +1,202 @@
+#include "gfx.h"
+
+#include <string.h>
+
+#include "font.h"
+
+Screen scr_top, scr_bot;
+
+static inline void put(Screen *s, int x, int y, px c)
+{
+    if ((unsigned)x < SW && (unsigned)y < SH)
+        s->p[y * SW + x] = c;
+}
+
+void fill(Screen *s, int x, int y, int w, int h, px c)
+{
+    if (x < 0) { w += x; x = 0; }
+    if (y < 0) { h += y; y = 0; }
+    if (x + w > SW) w = SW - x;
+    if (y + h > SH) h = SH - y;
+    if (w <= 0 || h <= 0)
+        return;
+    for (int j = 0; j < h; j++) {
+        px *row = &s->p[(y + j) * SW + x];
+        for (int i = 0; i < w; i++)
+            row[i] = c;
+    }
+}
+
+void frame(Screen *s, int x, int y, int w, int h, px c)
+{
+    fill(s, x, y, w, 1, c);
+    fill(s, x, y + h - 1, w, 1, c);
+    fill(s, x, y, 1, h, c);
+    fill(s, x + w - 1, y, 1, h, c);
+}
+
+// A rounded shape: rows near the top and bottom inset by the corner's curve.
+static void rounded(Screen *s, int x, int y, int w, int h, int r, px c)
+{
+    static const signed char inset[4][3] = { { 0 }, { 1 }, { 2, 1 }, { 3, 1, 1 } };
+    if (r > 3)
+        r = 3;
+    for (int j = 0; j < h; j++) {
+        int k = j < h - 1 - j ? j : h - 1 - j;
+        int in = k < r ? inset[r][k] : 0;
+        fill(s, x + in, y + j, w - 2 * in, 1, c);
+    }
+}
+
+void panel(Screen *s, int x, int y, int w, int h, int r, px fillc, px border)
+{
+    rounded(s, x, y, w, h, r, border);
+    rounded(s, x + 1, y + 1, w - 2, h - 2, r > 0 ? r - 1 : 0, fillc);
+}
+
+px mix(px a, px b, int t, int n)
+{
+    int ar = a & 31, ag = (a >> 5) & 31, ab = (a >> 10) & 31;
+    int br = b & 31, bg = (b >> 5) & 31, bb = (b >> 10) & 31;
+    int r = ar + (br - ar) * t / n, g = ag + (bg - ag) * t / n, bl = ab + (bb - ab) * t / n;
+    return (px)(0x8000 | r | g << 5 | bl << 10);
+}
+
+void vgrad(Screen *s, int x, int y, int w, int h, px top, px bottom)
+{
+    for (int j = 0; j < h; j++)
+        fill(s, x, y + j, w, 1, mix(top, bottom, j, h > 1 ? h - 1 : 1));
+}
+
+void blend_fill(Screen *s, int x, int y, int w, int h, px c, int alpha)
+{
+    for (int j = y < 0 ? 0 : y; j < y + h && j < SH; j++)
+        for (int i = x < 0 ? 0 : x; i < x + w && i < SW; i++)
+            s->p[j * SW + i] = mix(s->p[j * SW + i], c, alpha, 16);
+}
+
+static int glyph_w(unsigned char ch)
+{
+    return ch < 128 ? FONT_WIDTH[ch] : FONT_WIDTH['?'];
+}
+
+int text_w(const char *str, int scale)
+{
+    int w = 0;
+    for (const unsigned char *p = (const unsigned char *)str; *p; p++)
+        w += (glyph_w(*p) + 1) * scale;
+    return w ? w - scale : 0;
+}
+
+int text(Screen *s, int x, int y, const char *str, px c, int scale)
+{
+    for (const unsigned char *p = (const unsigned char *)str; *p; p++) {
+        unsigned char ch = *p < 128 ? *p : '?';
+        const uint8_t *rows = FONT_ROWS[ch];
+        int w = glyph_w(ch);
+        for (int j = 0; j < 8; j++)
+            for (int i = 0; i < w; i++)
+                if (rows[j] >> i & 1) {
+                    if (scale == 1)
+                        put(s, x + i, y + j, c);
+                    else
+                        fill(s, x + i * scale, y + j * scale, scale, scale, c);
+                }
+        x += (w + 1) * scale;
+    }
+    return x;
+}
+
+int text_fit(Screen *s, int x, int y, const char *str, px c, int scale, int max_w)
+{
+    if (text_w(str, scale) <= max_w)
+        return text(s, x, y, str, c, scale);
+    char buf[128];
+    size_t n = strlen(str);
+    if (n > sizeof(buf) - 4)
+        n = sizeof(buf) - 4;
+    while (n > 0) {
+        memcpy(buf, str, n);
+        strcpy(buf + n, "...");
+        if (text_w(buf, scale) <= max_w)
+            break;
+        n--;
+    }
+    return text(s, x, y, n ? buf : "", c, scale);
+}
+
+void text_center(Screen *s, int cx, int y, const char *str, px c, int scale)
+{
+    text(s, cx - text_w(str, scale) / 2, y, str, c, scale);
+}
+
+void text_right(Screen *s, int rx, int y, const char *str, px c, int scale)
+{
+    text(s, rx - text_w(str, scale), y, str, c, scale);
+}
+
+int text_wrap(Screen *s, int x, int y, int w, const char *str, px c, int line_h)
+{
+    char line[160];
+    const char *p = str;
+    while (*p) {
+        if (*p == '\n') {   // an empty line
+            y += line_h;
+            p++;
+            continue;
+        }
+        // take words while they fit
+        size_t n = 0, last_space = 0;
+        const char *q = p;
+        while (*q && *q != '\n' && n < sizeof(line) - 1) {
+            line[n] = *q;
+            line[n + 1] = '\0';
+            if (text_w(line, 1) > w)
+                break;
+            if (*q == ' ')
+                last_space = n;
+            n++;
+            q++;
+        }
+        if (*q && *q != '\n' && last_space)
+            n = last_space;
+        if (n == 0)
+            n = 1;   // a character wider than the line: print it anyway
+        memcpy(line, p, n);
+        line[n] = '\0';
+        text(s, x, y, line, c, 1);
+        y += line_h;
+        p += n;
+        while (*p == ' ')
+            p++;
+        if (*p == '\n')
+            p++;   // the line's own end
+    }
+    return y;
+}
+
+void blit(Screen *s, int x, int y, const uint16_t *img, int w, int h, int scale)
+{
+    for (int j = 0; j < h; j++)
+        for (int i = 0; i < w; i++) {
+            uint16_t c = img[j * w + i];
+            if (!(c & 0x8000))
+                continue;
+            if (scale == 1)
+                put(s, x + i, y + j, c);
+            else
+                fill(s, x + i * scale, y + j * scale, scale, scale, c);
+        }
+}
+
+void chevron(Screen *s, int x, int y, int w, int h, int depth, px top, px bottom, px border)
+{
+    int span = h > 1 ? h - 1 : 1;
+    for (int j = 0; j < h; j++) {
+        int d = 2 * j - (h - 1);
+        int in = depth * (d < 0 ? -d : d) / span;
+        fill(s, x + in, y + j, w - 2 * in, 1, border);
+        if (j > 0 && j < h - 1)
+            fill(s, x + in + 1, y + j, w - 2 * in - 2, 1, mix(top, bottom, j - 1, h > 3 ? h - 3 : 1));
+    }
+}

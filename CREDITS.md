@@ -37,5 +37,9 @@ Huge thanks to that whole community for an enormous amount of work.
 | U8g2 (CJK font data only) | [olikraus](https://github.com/olikraus/u8g2) |
 | Board and pinout | [Waveshare ESP32-S3-Touch-AMOLED-1.75](https://www.waveshare.com/wiki/ESP32-S3-Touch-AMOLED-1.75) |
 | Web installer | [ESP Web Tools](https://esphome.github.io/esp-web-tools/) (Nabu Casa) |
+| DSi app toolchain (libnds, Zlib) | [BlocksDS](https://blocksds.skylyrac.net) |
+| DSi Wi-Fi (DSWiFi: MIT, with lwIP: BSD and Mbed TLS: Apache 2.0) | [blocksds/dswifi](https://github.com/blocksds/dswifi) |
+| DSi app font (6×8, CC0) | BlocksDS SDK examples (`ds/tools/font_6x8.png`) |
+| DSi Pokédex data (places, evolutions; downloaded by the Mac, not in this repo) | [Boundless Black 2 documentation](https://magickappy.github.io/boundless-black-2/docs/) (MagicKappy) |
 
 TamaPoke's own code (firmware and tools) is original work.

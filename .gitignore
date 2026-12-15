@@ -37,3 +37,6 @@ watch/Link.xcconfig
 # Apple Watch: your own signing settings, and the PMD sprites (downloaded by tools/fetch_watch_sprites.py)
 watch/Signing.xcconfig
 watch/Resources/Sprites/
+
+# TamaPoke Link for DSi: the built ROM (ds/build.sh)
+ds/TamaPokeLink.nds

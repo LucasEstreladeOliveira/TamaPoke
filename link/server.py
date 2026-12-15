@@ -4,6 +4,7 @@ the TamaPoke Apple Watch app.
 
   python3 link/server.py                 # start, and open the page in the browser
   python3 link/server.py --watch-config  # write watch/Link.xcconfig (then rebuild the watch app)
+  python3 link/server.py --ds-setup      # put the DSi app and its settings on the DSi's SD card
 
 The page (http://localhost:8642) shows the save's party and boxes and what's on
 the watch. Sending a Pokémon to the watch takes it out of the save right away
@@ -18,22 +19,34 @@ import argparse
 import base64
 import datetime
 import glob
+import hashlib
 import json
 import os
 import random
 import re
 import secrets
+import shutil
+import socket
 import subprocess
 import sys
 import threading
 import time
+import unicodedata
+import urllib.error
+import urllib.parse
+import urllib.request
 import uuid
 import webbrowser
+import zlib
+import xml.etree.ElementTree as ET
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import gen5  # noqa: E402
+import dex  # noqa: E402
+import dexmap  # noqa: E402
+import png  # noqa: E402
 import rom  # noqa: E402
 import savefile  # noqa: E402
 
@@ -115,6 +128,7 @@ class State:
 STATE = State()
 ROMDATA = None
 ROMDATA_FOR = None
+ROMDATA_CHECKED = 0.0
 
 
 # ---- finding the files -----------------------------------------------------
@@ -149,8 +163,11 @@ def romdata(save_path=None):
     if path and path != ROMDATA_FOR:
         ROMDATA = rom.load(path, NATIONAL, os.path.join(DATA_DIR, 'cache'))
         ROMDATA_FOR = path
-    if ROMDATA is None:
-        ROMDATA = rom.load_cached(os.path.join(DATA_DIR, 'cache'))
+    global ROMDATA_CHECKED
+    if ROMDATA is None or ('moveType' not in ROMDATA and time.time() - ROMDATA_CHECKED > 10):
+        # no ROM here: the newest cache (which --ds-setup refreshes from the card's ROM)
+        ROMDATA_CHECKED = time.time()
+        ROMDATA = rom.load_cached(os.path.join(DATA_DIR, 'cache')) or ROMDATA
     return ROMDATA
 
 
@@ -159,6 +176,13 @@ class Tables:
         self.d = data
         self.to_nat = {int(k): v for k, v in data['toNational'].items()}
         self.from_nat = {v: k for k, v in self.to_nat.items()}
+
+    def move_info(self, move, pp, ups):
+        """A known move: name, type (-1 until the ROM is read again), PP left and the most it can have."""
+        types, base = self.d.get('moveType') or [], self.d['movePP']
+        top = base[move] if move < len(base) else 0
+        return {'name': self.name('moves', move), 'type': types[move] if move < len(types) else -1,
+                'pp': pp, 'maxPP': top * (5 + ups) // 5}
 
     def personal(self, species, form=0):
         per = self.d['personal'][species]
@@ -202,6 +226,7 @@ def describe(plain, t, where=None):
                                                      p['ability'] not in per['abilities'] else 0)),
         'item': t.name('items', p['item']) if p['item'] else '',
         'moves': [t.name('moves', m) for m in p['moves'] if m],
+        'moveInfo': [t.move_info(m, p['pp'][i], p['ppUps'][i]) for i, m in enumerate(p['moves']) if m],
         'ivs': p['ivs'],
         'evs': p['evs'],
         'base': per['base'],
@@ -250,11 +275,12 @@ def write_save(sv):
     return backup
 
 
-def save_view():
-    try:
-        sv = open_save()
-    except (savefile.SaveError, OSError) as e:
-        return {'error': str(e)}
+def save_view(sv=None):
+    if sv is None:
+        try:
+            sv = open_save()
+        except (savefile.SaveError, OSError) as e:
+            return {'error': str(e)}
     data = romdata(sv.path)
     if data is None:
         return {'error': 'The ROM is needed once to read the game\'s tables: put "Boundless Black 2 .nds" next to the save (roms/nds) or choose it.'}
@@ -277,9 +303,20 @@ def save_view():
     return {'path': sv.path, 'trainer': sv.trainer(), 'party': party, 'boxes': boxes, 'boxNames': sv.box_names()}
 
 
-def take_from_save(where):
-    sv = open_save()
-    t = Tables(romdata(sv.path))
+def tables(sv):
+    data = romdata(sv.path)
+    if data is None:
+        raise savefile.SaveError('The ROM is needed once to read the game\'s tables: open the page on the Mac '
+                                 'with the SD card in it first.')
+    return Tables(data)
+
+
+def take(sv, where):
+    """Take a Pokémon out of a save (in memory) for the watch -> (plain bytes, tables)."""
+    if not (isinstance(where, list) and where and where[0] in ('party', 'box')):
+        raise ApiError('which Pokémon?')
+    t = tables(sv)
+    where = [where[0]] + [int(x) for x in where[1:]]
     plain = sv.get(tuple(where) if where[0] == 'party' else ('box', where[1], where[2]))
     if plain is None:
         raise savefile.SaveError('That slot is empty now (was the save changed in the game?).')
@@ -290,18 +327,41 @@ def take_from_save(where):
         sv.take_party(where[1])
     else:
         sv.take_box(where[1], where[2])
-    write_save(sv)
     return plain, t
 
 
-def put_in_save(plain, prefer_box=None):
-    sv = open_save()
+def put(sv, plain, prefer_box=None):
+    """Put a Pokémon in the first free box slot of a save (in memory) -> (box, slot)."""
     spot = sv.first_empty(prefer_box)
     if spot is None:
         raise savefile.SaveError('Every box is full.')
     sv.put_box(plain, *spot)
-    write_save(sv)
     return spot
+
+
+def deposit(sv, ids, prefer_box=None):
+    """Put Pokémon from the watch into a save (in memory) -> [(inbox item, (box, slot))]."""
+    t = tables(sv)
+    trainer = sv.trainer()
+    done = []
+    for item in [i for i in STATE.d['inbox'] if i['id'] in ids]:
+        plain = from_watch(item['pkg'], t, trainer)
+        spot = sv.first_empty(prefer_box)
+        if spot is None:
+            break
+        sv.put_box(plain, *spot)
+        done.append((item, spot))
+    if not done:
+        raise ApiError('nothing to put away (or the boxes are full)')
+    return done
+
+
+def deposited(done, where=''):
+    """Bookkeeping once Pokémon from the watch are written to a save."""
+    for item, (b, s) in done:
+        STATE.d['inbox'] = [i for i in STATE.d['inbox'] if i['id'] != item['id']]
+        STATE.d['deposited'] = ([item['id']] + STATE.d['deposited'])[:300]
+        STATE.note(f'{item["preview"]["nick"] or item["preview"]["speciesName"]} is in box {b + 1}{where}')
 
 
 # ---- Pokémon coming back from the watch ------------------------------------
@@ -432,6 +492,470 @@ class ApiError(Exception):
         self.status = status
 
 
+# ---- the DSi app -------------------------------------------------------------
+#
+# TamaPoke Link for DSi (ds/) manages the save on the DSi's own SD card. It
+# sends the whole save once (POST /api/ds/open); the Mac keeps it as a session
+# and does all the Pokémon work here, so the DSi only edits bytes. A change
+# goes in two steps:
+#
+#   prepare  the Mac changes its copy and answers with the byte ranges that
+#            change (patches) and the CRC-32 of the new file. Nothing is
+#            recorded yet: the op is pending, and what it moves is reserved
+#            (the watch doesn't get it, the page can't touch it).
+#   commit   once the DSi has written and read back the file, the Mac records
+#            the move (outbox / inbox), as the page does after writing.
+#
+# The DSi keeps a journal on its card around the write, so an op whose commit
+# was lost (Wi-Fi dropped) is settled when the app next connects: committed if
+# the file on the card was written, dropped if not. Anything still pending when
+# the DSi opens a save again is dropped.
+#
+# Answers are plain text for the DSi: the first line is "OK..." or
+# "ERR\t<message>", then one record per line, fields separated by tabs, in ASCII.
+
+DS_SESSIONS = {}   # id -> {'name', 'data' (bytes, as on the card), 'next' {op: bytes}, 'at'}
+DS_MAX_SESSIONS = 3
+DS_SAVE_MAX = 2 * 1024 * 1024
+
+
+def ds_log(msg):
+    print(time.strftime('%H:%M:%S'), 'DSi', msg, flush=True)
+
+
+def ds_token():
+    tok = os.path.join(DATA_DIR, 'ds-token')
+    if not os.path.exists(tok):
+        with open(tok, 'w') as f:
+            f.write(secrets.token_urlsafe(18))
+        os.chmod(tok, 0o600)
+    return open(tok).read().strip()
+
+
+def ds_reserved():
+    """Outbox / inbox ids a pending DSi op is moving."""
+    out = set()
+    for p in STATE.d.get('dsPending') or []:
+        out.update(p['payload'].get('ids') or [])
+        if p['payload'].get('outboxId'):
+            out.add(p['payload']['outboxId'])
+    return out
+
+
+def ds_text(s):
+    """ASCII for the DSi's font, on one line and without tabs."""
+    s = str(s if s is not None else '')
+    s = s.replace('♀', 'F').replace('♂', 'M').replace('’', "'").replace('…', '...').replace('—', '-').replace('é', 'e')
+    s = s.replace('–', '-').replace('·', '-')
+    s = unicodedata.normalize('NFKD', s).encode('ascii', 'ignore').decode()
+    return re.sub(r'[\t\r\n]+', ' ', s)
+
+
+def ds_line(*fields):
+    return '\t'.join(ds_text(f) for f in fields)
+
+
+def ds_patches(old, new):
+    """The ranges where new differs from old -> [(offset, bytes)], close ranges merged."""
+    if len(old) != len(new):
+        raise ApiError('the save changed size')
+    out, step, i, n = [], 512, 0, len(old)
+    while i < n:
+        if old[i:i + step] == new[i:i + step]:
+            i += step
+            continue
+        j = min(n, i + step)
+        a = i
+        while old[a] == new[a]:
+            a += 1
+        b = j
+        while old[b - 1] == new[b - 1]:
+            b -= 1
+        if out and a - (out[-1][0] + len(out[-1][1])) <= 32:
+            start = out[-1][0]
+            out[-1] = (start, new[start:b])
+        else:
+            out.append((a, new[a:b]))
+        i = j
+    return out
+
+
+def ds_mon(p):
+    g = p['gender'] or '-'
+    return ds_line(p['species'], p['speciesName'], p['nickname'], p['level'], int(p['shiny']), g, int(p['egg']),
+                   int(p['canSend']), p['reason'], p['nature'], p['natureUp'], p['natureDown'], p['ability'],
+                   p['item'], p['ot'], p['exp'],
+                   '|'.join(f'{ds_text(m["name"])}^{m["type"]}^{m["pp"]}^{m["maxPP"]}' for m in p['moveInfo']),
+                   ','.join(map(str, p['base'])), ','.join(map(str, p['ivs'])),
+                   ','.join(map(str, p['evs'])), ','.join(map(str, p['stats'])))
+
+
+def ds_save_lines(sv):
+    v = save_view(sv)
+    if v.get('error'):
+        raise ApiError(v['error'])
+    tr = v['trainer']
+    lines = [ds_line('T', tr['name'], f'{tr["tid"]:05d}')]
+    for i, p in enumerate(v['party']):
+        if p:
+            lines.append('P\t' + ds_line(i) + '\t' + ds_mon(p))
+    for b, name in enumerate(v['boxNames']):
+        lines.append(ds_line('N', b, name))
+        for s, p in enumerate(v['boxes'][b]):
+            if p:
+                lines.append('B\t' + ds_line(b, s) + '\t' + ds_mon(p))
+    return lines
+
+
+def ds_link_lines():
+    now = time.time()
+    w = STATE.d['watch']
+    held = ds_reserved()
+    recalled = {r['slot'] for r in STATE.d['recalls']}
+    lines = [ds_line('S', int(now - w['at']) if w else -1)]
+    for p in (w or {}).get('team') or []:
+        lines.append(ds_line('M', p.get('slot', 0), p.get('species', 0), p.get('name') or '', p.get('speciesName') or '',
+                             p.get('level', 0), int(bool(p.get('shiny'))), int(bool(p.get('isEgg'))),
+                             int(bool(p.get('fromSave'))), int(p.get('slot') in recalled)))
+    for o in STATE.d['outbox']:
+        lines.append(ds_line('O', o['id'], o['nickname'], o['speciesName'], o['level'], int(o['shiny']),
+                             int(o['id'] in held), o['species']))
+    for i in STATE.d['inbox']:
+        pv = i['preview']
+        lines.append(ds_line('I', i['id'], pv['nick'] or pv['speciesName'], pv['speciesName'], pv['level'],
+                             int(pv['shiny']), int(pv['fromSave']), int(i['id'] in held), pv['species']))
+    for entry in STATE.d['log'][:12]:
+        lines.append(ds_line('L', int(now - entry['at']), entry['text']))
+    return lines
+
+
+def ds_session(sid):
+    s = DS_SESSIONS.get(sid or '')
+    if not s:
+        raise ApiError('SESSION: the Mac restarted, the save is sent again', 409)
+    s['at'] = time.time()
+    return s
+
+
+def ds_commit(p):
+    """Record what a pending op moved, now that the DSi has written it."""
+    pl = p['payload']
+    where = ' (on the DSi)'
+    if p['kind'] == 'send':
+        STATE.d['outbox'].append(pl['visitor'])
+        STATE.note(f'{pl["visitor"]["nickname"]} left the save for the watch{where}')
+    elif p['kind'] == 'cancel':
+        STATE.d['outbox'] = [o for o in STATE.d['outbox'] if o['id'] != pl['outboxId']]
+        STATE.note(f'{pl["name"]} went back to box {pl["spot"][0] + 1}{where}')
+    elif p['kind'] == 'deposit':
+        items = {i['id']: i for i in STATE.d['inbox']}
+        deposited([(items[i], tuple(spot)) for i, spot in zip(pl['ids'], pl['spots']) if i in items], where)
+    STATE.d['dsPending'] = [q for q in STATE.d['dsPending'] if q['op'] != p['op']]
+
+
+def ds_settle(upload_hash=None, op=None, written=False):
+    """Settle pending ops: commit the one the DSi wrote, drop the rest."""
+    for p in list(STATE.d.get('dsPending') or []):
+        if (p['op'] == op and written) or (upload_hash and p['post'] == upload_hash):
+            ds_commit(p)
+        elif op is None or p['op'] == op:
+            STATE.d['dsPending'] = [q for q in STATE.d['dsPending'] if q['op'] != p['op']]
+    STATE.save()
+
+
+def ds_prepare(sess, kind, q):
+    """Make a change on a copy of the session's save -> (op id, new bytes, payload)."""
+    sv = savefile.Save(data=sess['data'])
+    held = ds_reserved()
+    if kind == 'send':
+        parts = (q.get('where') or '').split(':')
+        where = [parts[0]] + [int(x) for x in parts[1:] if x.lstrip('-').isdigit()]
+        plain, t = take(sv, where)
+        v = visitor_payload(plain, t, str(uuid.uuid4()))
+        v['from'] = where
+        payload = {'visitor': v}
+    elif kind == 'cancel':
+        o = next((o for o in STATE.d['outbox'] if o['id'] == q.get('id')), None)
+        if not o:
+            raise ApiError('It already went to the watch.')
+        if o['id'] in held:
+            raise ApiError('It is being put back already.')
+        prefer = o['from'][1] if o.get('from') and o['from'][0] == 'box' else None
+        spot = put(sv, base64.b64decode(o['raw']), prefer)
+        payload = {'outboxId': o['id'], 'name': o['nickname'], 'spot': list(spot)}
+    elif kind == 'deposit':
+        ids = [i['id'] for i in STATE.d['inbox']] if q.get('all') == '1' else [q.get('id')]
+        ids = set(ids) - held
+        box = int(q['box']) if (q.get('box') or '').isdigit() else None
+        done = deposit(sv, ids, box)
+        payload = {'ids': [item['id'] for item, _ in done], 'spots': [list(spot) for _, spot in done]}
+    else:
+        raise ApiError('unknown change')
+    new = sv.sealed()
+    op = uuid.uuid4().hex[:12]
+    # one change at a time per DSi: a newer prepare replaces one that was never written
+    STATE.d['dsPending'] = [p for p in STATE.d.get('dsPending') or [] if p.get('session') != sess['id']]
+    STATE.d['dsPending'].append({'op': op, 'kind': kind, 'session': sess['id'], 'name': sess['name'],
+                                 'post': hashlib.sha256(new).hexdigest(), 'at': time.time(), 'payload': payload})
+    sess['next'] = {op: new}
+    STATE.save()
+    return op, new
+
+
+PORTRAITS = 'https://raw.githubusercontent.com/PMDCollab/SpriteCollab/master/portrait/'
+PORTRAIT_LOCK = threading.Lock()
+
+
+PORTRAIT_SMALL = 28   # the box grid's size; the details show the 40x40 one
+
+
+def ds_portrait(nat, shiny):
+    """The species' SpriteCollab portrait for the DSi (the page's and the watch's art):
+    28x28 then 40x40, DS 15-bit colour. Cached; b'' when there is none."""
+    folder = os.path.join(DATA_DIR, 'portraits')
+    path = os.path.join(folder, f'{nat:04d}{"s" if shiny else ""}-{PORTRAIT_SMALL}.bin')
+    if os.path.exists(path):
+        return open(path, 'rb').read()
+    with PORTRAIT_LOCK:
+        data = b''
+        for url in ([f'{PORTRAITS}{nat:04d}/0000/0001/Normal.png'] if shiny else []) + [f'{PORTRAITS}{nat:04d}/Normal.png']:
+            try:
+                with urllib.request.urlopen(url, timeout=10) as r:
+                    data = r.read()
+                break
+            except urllib.error.HTTPError as e:
+                if e.code != 404:
+                    return b''   # try again next time
+            except (urllib.error.URLError, OSError):
+                return b''
+        out = b''
+        if data:
+            w, h, rows = png.decode(data)
+            small = png.scale(rows, w, h, PORTRAIT_SMALL, PORTRAIT_SMALL)
+            out = png.to_ds(small) + png.to_ds(png.scale(rows, w, h, 40, 40))
+        os.makedirs(folder, exist_ok=True)
+        with open(path, 'wb') as f:
+            f.write(out)   # empty: SpriteCollab has no portrait for it
+        return out
+
+
+SPRITES = 'https://raw.githubusercontent.com/PMDCollab/SpriteCollab/master/sprite/'
+SPRITE_MAX = 32       # fits a box cell; bigger Pokémon are scaled down to it
+SPRITE_FRAMES = 16
+
+
+def _fetch(url):
+    """bytes, None if there's no such file, or raises OSError (try again later)."""
+    try:
+        with urllib.request.urlopen(url, timeout=10) as r:
+            return r.read()
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None
+        raise OSError(str(e))
+    except urllib.error.URLError as e:
+        raise OSError(str(e))
+
+
+def _idle_anim(base):
+    """(sheet png, frame w, h, durations) of a SpriteCollab folder's idle animation, or None."""
+    xml = _fetch(base + 'AnimData.xml')
+    if xml is None:
+        return None
+    anims = {a.findtext('Name'): a for a in ET.fromstring(xml).find('Anims')}
+    name, seen = 'Idle', set()
+    while name in anims and anims[name].find('CopyOf') is not None and name not in seen:
+        seen.add(name)
+        name = anims[name].findtext('CopyOf')
+    a = anims.get(name)
+    if a is None or a.find('FrameWidth') is None:
+        return None
+    sheet = _fetch(f'{base}{name}-Anim.png')
+    if sheet is None:
+        return None
+    durations = [int(d.text) for d in a.find('Durations')]
+    return sheet, int(a.findtext('FrameWidth')), int(a.findtext('FrameHeight')), durations
+
+
+def ds_sprite(nat, shiny):
+    """The species' SpriteCollab idle animation (the watch's sprites), facing the viewer, for the
+    DSi's lists: 'S', width, height, frames, a duration per frame (1/60 s), a pad byte to keep it
+    even, then each frame in DS 15-bit colour. Cropped to what's drawn, at most 32x32.
+    Cached; b'' when SpriteCollab has none."""
+    folder = os.path.join(DATA_DIR, 'sprites')
+    path = os.path.join(folder, f'{nat:04d}{"s" if shiny else ""}-{SPRITE_MAX}.bin')
+    if os.path.exists(path):
+        return open(path, 'rb').read()
+    with PORTRAIT_LOCK:
+        try:
+            anim = None
+            for base in ([f'{SPRITES}{nat:04d}/0000/0001/'] if shiny else []) + [f'{SPRITES}{nat:04d}/']:
+                anim = _idle_anim(base)
+                if anim:
+                    break
+        except (OSError, ET.ParseError):
+            return b''   # try again next time
+        out = b''
+        if anim:
+            sheet, fw, fh, durations = anim
+            w, h, rows = png.decode(sheet)
+            n = min(len(durations), SPRITE_FRAMES, w // fw)
+            frames = [[row[i * fw:(i + 1) * fw] for row in rows[:fh]] for i in range(n)]   # row 0: facing down
+            xs = [x for f in frames for row in f for x, p in enumerate(row) if p[3] >= 128]
+            ys = [y for f in frames for y, row in enumerate(f) if any(p[3] >= 128 for p in row)]
+            if xs:
+                x0, x1, y0, y1 = min(xs), max(xs) + 1, min(ys), max(ys) + 1
+                cw, ch = x1 - x0, y1 - y0
+                k = min(1.0, SPRITE_MAX / max(cw, ch))
+                nw, nh = max(1, round(cw * k)), max(1, round(ch * k))
+                pix = b''
+                for f in frames:
+                    crop = [row[x0:x1] for row in f[y0:y1]]
+                    pix += png.to_ds(crop if k == 1 else png.scale(crop, cw, ch, nw, nh))
+                head = bytes([ord('S'), nw, nh, n] + [max(1, min(255, d)) for d in durations[:n]])
+                out = head + (b'\0' if len(head) % 2 else b'') + pix
+        os.makedirs(folder, exist_ok=True)
+        with open(path, 'wb') as f:
+            f.write(out)   # empty: SpriteCollab has no sprite for it
+        return out
+
+
+# ---- the Pokédex (from the hack's docs: link/dex.py) and its maps (link/dexmap.py) ----
+
+DEX = None
+DEX_LOCK = threading.Lock()
+
+
+def dex_data():
+    global DEX
+    with DEX_LOCK:
+        if DEX is None or time.time() - DEX.get('fetched', 0) > dex.REFRESH:
+            try:
+                DEX = dex.load(os.path.join(DATA_DIR, 'cache'))
+            except OSError as e:
+                if DEX is None:
+                    raise ApiError(f'The Pokedex needs the Boundless Black 2 docs once, and the Mac can\'t reach '
+                                   f'them now ({e}).', 503)
+        return DEX
+
+
+def ds_dex_list():
+    """Every entry: D, key, number, name, types, base stats, whether the docs say where to find it."""
+    d = dex_data()
+    lines = ['OK\t' + str(len(d['mons']))]
+    for m in d['mons']:
+        t = m['t'] + [-1] * (2 - len(m['t']))
+        lines.append(ds_line('D', m['k'], m['d'], m['n'], t[0], t[1], ','.join(map(str, m['s'])),
+                             1 if d['where'].get(m['k']) else 0))
+    return lines
+
+
+def ds_dex_entry(k):
+    """One entry: E (the entry), V (each evolution link around it, with what it takes),
+    W (each place to find it, with where it is on the map)."""
+    d = dex_data()
+    m = d['byk'].get(k)
+    if not m:
+        raise ApiError('That Pokemon isn\'t in the Pokedex.', 404)
+    t = m['t'] + [-1] * (2 - len(m['t']))
+    lines = ['OK', ds_line('E', m['k'], m['d'], m['n'], t[0], t[1], ','.join(map(str, m['s'])),
+                           '|'.join(m['a']), m['h'])]
+    for a, b, how in dex.family(d, k):
+        ma, mb = d['byk'].get(a), d['byk'].get(b)
+        if ma and mb:
+            lines.append(ds_line('V', a, ma['d'], ma['n'], b, mb['d'], mb['n'], how))
+    for r in d['where'].get(k, []):
+        spot = dexmap.locate(r['place'], r.get('phase') == 'Johto' or None)
+        region, x, y = spot or ('-', -1, -1)
+        lines.append(ds_line('W', region, x, y, r['place'], r['detail'], r.get('phase', ''), r.get('note', '')))
+    return lines
+
+
+def ds_map(region):
+    """A region's map for the Pokédex, DS 15-bit colour, as dexmap draws it. Cached."""
+    if region not in dexmap.REGIONS:
+        raise ApiError('No such map.', 404)
+    folder = os.path.join(DATA_DIR, 'maps')
+    path = os.path.join(folder, f'{region}-{dexmap.W}x{dexmap.H}-{dexmap.VERSION}.bin')
+    if os.path.exists(path):
+        return open(path, 'rb').read()
+    with DEX_LOCK:
+        if not os.path.exists(path):
+            out = dexmap.render(region)
+            os.makedirs(folder, exist_ok=True)
+            with open(path + '.tmp', 'wb') as f:
+                f.write(out)
+            os.replace(path + '.tmp', path)
+    return open(path, 'rb').read()
+
+
+def dex_warm():
+    """Read the docs and draw the maps in the background, so the DSi doesn't wait for them."""
+    for job in (dex_data, lambda: ds_map('U'), lambda: ds_map('J')):
+        try:
+            job()
+        except (ApiError, OSError):
+            pass
+
+
+def ds_card():
+    """The SD card that holds the DSi's games, if one is plugged in."""
+    for v in sorted(glob.glob('/Volumes/*')):
+        if os.path.isdir(os.path.join(v, 'roms', 'nds')) or os.path.isdir(os.path.join(v, '_nds')):
+            return v
+    return None
+
+
+def ds_setup(card=None):
+    """Put the DSi app and its settings (address, token) on the SD card."""
+    card = card or ds_card()
+    if not card or not os.path.isdir(card):
+        raise SystemExit('Plug in the DSi\'s SD card first (or pass its folder: --ds-setup /Volumes/NAME).')
+    host, ip = mac_addresses()
+    folder = os.path.join(card, 'tamapoke')
+    os.makedirs(folder, exist_ok=True)
+    ini = os.path.join(folder, 'link.ini')
+    keep = []
+    if os.path.exists(ini):   # keep what the DSi app wrote (the save it uses)
+        keep = [ln for ln in open(ini, encoding='ascii', errors='ignore').read().splitlines()
+                if ln.startswith('save=')]
+    with open(ini, 'w', encoding='ascii') as f:
+        f.write('\n'.join(['# TamaPoke Link for DSi: how to reach the Mac. Written by link/server.py --ds-setup.',
+                           f'host={ip or ""}', f'port={PORT}', f'token={ds_token()}'] + keep) + '\n')
+    print(f'wrote {ini} (Mac at {ip}:{PORT})')
+    rom_path = find_rom(None)
+    if rom_path:   # the game's tables, read again (move types for the DSi's move cards)
+        try:
+            rom.load(rom_path, NATIONAL, os.path.join(DATA_DIR, 'cache'))
+            print(f'read the game tables from {os.path.basename(rom_path)}')
+        except (OSError, ValueError) as e:
+            print(f'could not read the game tables from the ROM: {e}')
+    nds = os.path.join(REPO, 'ds', 'TamaPokeLink.nds')
+    if os.path.exists(nds):
+        dest = os.path.join(card, 'roms', 'nds') if os.path.isdir(os.path.join(card, 'roms', 'nds')) else card
+        shutil.copyfile(nds, os.path.join(dest, 'TamaPokeLink.nds'))
+        print(f'copied TamaPokeLink.nds to {dest}')
+    else:
+        print('ds/TamaPokeLink.nds isn\'t built yet: run ds/build.sh, then this again')
+
+
+def ds_discovery(port):
+    """Answer the DSi app's broadcast "where is the Mac?" (UDP, same port)."""
+    try:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        sock.bind(('0.0.0.0', port))
+    except OSError:
+        return
+    while True:
+        try:
+            msg, addr = sock.recvfrom(64)
+            if msg.strip() == b'TAMAPOKE-LINK?':
+                sock.sendto(f'TAMAPOKE-LINK\t{port}'.encode(), addr)
+        except OSError:
+            time.sleep(1)
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = 'TamaPokeLink/1'
 
@@ -492,8 +1016,126 @@ class Handler(BaseHTTPRequestHandler):
             return self._run(self.state)
         self._send(404, {'error': 'not found'})
 
+    # -- the DSi app (plain text, see "the DSi app" above)
+
+    def _ds(self, path):
+        if not secrets.compare_digest(self.headers.get('X-TamaPoke-Token', ''), ds_token()):
+            return self._send(401, b'ERR\tWrong token: put the SD card in the Mac and run server.py --ds-setup\n',
+                              'text/plain; charset=ascii')
+        q = {k: v[-1] for k, v in urllib.parse.parse_qs(self.path.partition('?')[2]).items()}
+        n = int(self.headers.get('Content-Length') or 0)
+        if path not in ('/api/ds/portrait', '/api/ds/sprite', '/api/ds/map', '/api/ds/dex'):   # one line per request, to see how far it gets
+            ds_log(f'{path[8:]}' + (f' (receiving {n:,} bytes)' if n else ''))
+        if n > DS_SAVE_MAX:
+            return self._send(413, b'ERR\tThat file is too big to be a save\n', 'text/plain; charset=ascii')
+        body = self.rfile.read(n) if n else b''
+        routes = {'/api/ds/hello': self.ds_hello, '/api/ds/open': self.ds_open, '/api/ds/link': self.ds_link,
+                  '/api/ds/prepare': self.ds_prepare, '/api/ds/commit': self.ds_commit,
+                  '/api/ds/abort': self.ds_abort, '/api/ds/settle': self.ds_settle,
+                  '/api/ds/recall': self.ds_recall, '/api/ds/portrait': self.ds_portrait,
+                  '/api/ds/sprite': self.ds_sprite, '/api/ds/dex': self.ds_dex, '/api/ds/map': self.ds_map}
+        fn = routes.get(path)
+        if not fn:
+            return self._send(404, b'ERR\tnot found\n', 'text/plain; charset=ascii')
+        try:
+            if fn in (self.ds_portrait, self.ds_sprite, self.ds_map):   # binary, slow the first time: outside the lock
+                return self._send(200, fn(q, body), 'application/octet-stream')
+            if fn == self.ds_dex:   # reads the docs the first time: outside the lock too
+                lines = fn(q, body)
+                ds_log(f'dex {q.get("k", "list")} -> ok')
+                return self._send(200, ('\n'.join(lines) + '\n').encode('ascii', 'replace'),
+                                  'text/plain; charset=ascii')
+            with STATE.lock:
+                STATE.d.setdefault('dsPending', [])
+                lines = fn(q, body)
+            status = 200
+        except ApiError as e:
+            status, lines = e.status, ['ERR\t' + ds_text(e)]
+        except (savefile.SaveError, OSError, ValueError, KeyError, png.PNGError) as e:
+            status, lines = 400, ['ERR\t' + ds_text(e)]
+        if path not in ('/api/ds/portrait', '/api/ds/sprite', '/api/ds/map', '/api/ds/dex'):
+            ds_log(f'{path[8:]} -> {lines[0][:80] if status != 200 else "ok"}')
+        self._send(status, ('\n'.join(lines) + '\n').encode('ascii', 'replace'), 'text/plain; charset=ascii')
+
+    def ds_hello(self, q, body):
+        return ['OK\tTamaPoke Link'] + ds_link_lines()
+
+    def ds_open(self, q, body):
+        """The DSi sends its save: settle what it wrote last time, then keep it as a session."""
+        h = hashlib.sha256(body).hexdigest()
+        ds_settle(h, q.get('op') or None, q.get('written') == '1')
+        sv = savefile.Save(data=body)
+        name = os.path.basename(q.get('name') or 'save.sav')
+        sid = uuid.uuid4().hex[:12]
+        for old in sorted(DS_SESSIONS, key=lambda k: DS_SESSIONS[k]['at'])[:-(DS_MAX_SESSIONS - 1)]:
+            del DS_SESSIONS[old]
+        DS_SESSIONS[sid] = {'id': sid, 'name': name, 'data': body, 'next': {}, 'at': time.time()}
+        STATE.d['ds'] = {'at': time.time(), 'save': name, 'trainer': sv.trainer()['name']}
+        STATE.save()
+        return ['OK\t' + sid] + ds_save_lines(sv) + ds_link_lines()
+
+    def ds_link(self, q, body):
+        if q.get('s') in DS_SESSIONS:
+            DS_SESSIONS[q['s']]['at'] = time.time()
+            STATE.d['ds'] = dict(STATE.d.get('ds') or {}, at=time.time())
+        return ['OK'] + ds_link_lines()
+
+    def ds_prepare(self, q, body):
+        sess = ds_session(q.get('s'))
+        op, new = ds_prepare(sess, q.get('kind'), q)
+        patches = ds_patches(sess['data'], new)
+        out = [f'OK\t{op}\t{zlib.crc32(new) & 0xFFFFFFFF:08x}\t{len(new)}\t{len(patches)}']
+        out += [f'X\t{off:x}\t{data.hex()}' for off, data in patches]
+        return out
+
+    def ds_commit(self, q, body):
+        sess = ds_session(q.get('s'))
+        op = q.get('op')
+        p = next((p for p in STATE.d['dsPending'] if p['op'] == op), None)
+        new = sess['next'].pop(op, None)
+        if not p or new is None:
+            raise ApiError('That change was already settled.', 409)
+        ds_commit(p)
+        sess['data'] = new
+        STATE.save()
+        return ['OK'] + ds_save_lines(savefile.Save(data=new)) + ds_link_lines()
+
+    def ds_abort(self, q, body):
+        STATE.d['dsPending'] = [p for p in STATE.d['dsPending'] if p['op'] != q.get('op')]
+        for sess in DS_SESSIONS.values():
+            sess['next'].pop(q.get('op'), None)
+        STATE.save()
+        return ['OK'] + ds_link_lines()
+
+    def ds_settle(self, q, body):
+        """A change the DSi journaled last time: commit it if the card was written, else drop it."""
+        ds_settle(None, q.get('op'), q.get('written') == '1')
+        return ['OK']
+
+    def ds_recall(self, q, body):
+        slot = int(q.get('slot', -1))
+        if q.get('cancel') == '1':
+            self.recall_cancel({'slot': slot})
+        else:
+            self.recall({'slot': slot})
+        return ['OK'] + ds_link_lines()
+
+    def ds_portrait(self, q, body):
+        return ds_portrait(int(q.get('n', 0)), q.get('shiny') == '1')
+
+    def ds_sprite(self, q, body):
+        return ds_sprite(int(q.get('n', 0)), q.get('shiny') == '1')
+
+    def ds_dex(self, q, body):
+        return ds_dex_entry(q['k']) if q.get('k') else ds_dex_list()
+
+    def ds_map(self, q, body):
+        return ds_map(q.get('r', ''))
+
     def do_POST(self):
         path = self.path.split('?')[0]
+        if path.startswith('/api/ds/'):
+            return self._ds(path)
         if path.startswith('/api/watch/'):
             if not secrets.compare_digest(self.headers.get('X-TamaPoke-Token', ''), STATE.token):
                 return self._send(401, {'error': 'wrong token: rebuild the watch app after --watch-config'})
@@ -526,15 +1168,16 @@ class Handler(BaseHTTPRequestHandler):
             'link': {'host': host, 'ip': ip, 'port': PORT,
                      'configured': os.path.exists(WATCH_XCCONFIG)},
             'paths': {'save': STATE.d.get('savePath'), 'rom': STATE.d.get('romPath')},
+            'ds': STATE.d.get('ds'),
+            'dsPending': len(STATE.d.get('dsPending') or []),
         }
 
     def send_to_watch(self, body):
-        where = body.get('where')
-        if not (isinstance(where, list) and where and where[0] in ('party', 'box')):
-            raise ApiError('which Pokémon?')
-        plain, t = take_from_save(where)
+        sv = open_save()
+        plain, t = take(sv, body.get('where'))
+        write_save(sv)
         v = visitor_payload(plain, t, str(uuid.uuid4()))
-        v['from'] = where
+        v['from'] = body['where']
         STATE.d['outbox'].append(v)
         STATE.note(f'{v["nickname"]} left the save for the watch')
         STATE.save()
@@ -545,34 +1188,23 @@ class Handler(BaseHTTPRequestHandler):
         if not items:
             raise ApiError('it already went to the watch')
         o = items[0]
+        if o['id'] in ds_reserved():
+            raise ApiError('the DSi is putting it back right now')
         prefer = o['from'][1] if o.get('from') and o['from'][0] == 'box' else None
-        b, s = put_in_save(base64.b64decode(o['raw']), prefer)
+        sv = open_save()
+        b, s = put(sv, base64.b64decode(o['raw']), prefer)
+        write_save(sv)
         STATE.d['outbox'].remove(o)
         STATE.note(f'{o["nickname"]} went back to box {b + 1}')
         STATE.save()
         return {'ok': True, 'box': b, 'slot': s}
 
     def inbox_deposit(self, body):
-        ids = body.get('ids') or ([body['id']] if body.get('id') else [])
-        prefer = body.get('box')
+        ids = set(body.get('ids') or ([body['id']] if body.get('id') else [])) - ds_reserved()
         sv = open_save()
-        t = Tables(romdata(sv.path))
-        trainer = sv.trainer()
-        done = []
-        for item in [i for i in STATE.d['inbox'] if i['id'] in ids]:
-            plain = from_watch(item['pkg'], t, trainer)
-            spot = sv.first_empty(prefer)
-            if spot is None:
-                break
-            sv.put_box(plain, *spot)
-            done.append((item, spot))
-        if not done:
-            raise ApiError('nothing to put away (or the boxes are full)')
+        done = deposit(sv, ids, body.get('box'))
         write_save(sv)
-        for item, (b, s) in done:
-            STATE.d['inbox'].remove(item)
-            STATE.d['deposited'] = ([item['id']] + STATE.d['deposited'])[:300]
-            STATE.note(f'{item["preview"]["nick"] or item["preview"]["speciesName"]} is in box {b + 1}')
+        deposited(done)
         STATE.save()
         return {'ok': True, 'count': len(done)}
 
@@ -623,7 +1255,8 @@ class Handler(BaseHTTPRequestHandler):
         STATE.d['recalls'] = [r for r in STATE.d['recalls']
                               if any(p.get('slot') == r['slot'] and p.get('species') == r['species'] for p in team)]
         STATE.save()
-        return {'outbox': [o for o in STATE.d['outbox']], 'recalls': STATE.d['recalls']}
+        held = ds_reserved()  # being put back in the save on the DSi right now
+        return {'outbox': [o for o in STATE.d['outbox'] if o['id'] not in held], 'recalls': STATE.d['recalls']}
 
     def watch_ack(self, body):
         if isinstance(body.get('team'), list):
@@ -659,14 +1292,21 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('--port', type=int, default=PORT)
     ap.add_argument('--watch-config', action='store_true', help='write watch/Link.xcconfig and exit')
+    ap.add_argument('--ds-setup', nargs='?', const='', metavar='CARD',
+                    help='put the DSi app and its settings on the SD card (found by itself, or its folder) and exit')
     ap.add_argument('--no-browser', action='store_true')
     args = ap.parse_args()
     if args.watch_config:
         write_watch_config()
         return
+    if args.ds_setup is not None:
+        ds_setup(args.ds_setup or None)
+        return
     srv = ThreadingHTTPServer(('0.0.0.0', args.port), Handler)
+    threading.Thread(target=ds_discovery, args=(args.port,), daemon=True).start()
+    threading.Thread(target=dex_warm, daemon=True).start()
     host, ip = mac_addresses()
-    print(f'TamaPoke Link: http://localhost:{args.port}  (the watch reaches it at {host or ip}:{args.port})')
+    print(f'TamaPoke Link: http://localhost:{args.port}  (the watch and the DSi reach it at {ip or host}:{args.port})')
     if not args.no_browser:
         threading.Timer(0.5, lambda: webbrowser.open(f'http://localhost:{args.port}')).start()
     try:
