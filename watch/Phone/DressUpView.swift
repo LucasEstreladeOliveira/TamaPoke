@@ -158,15 +158,20 @@ struct DressUpView: View {
                     Ellipse().fill(Color(hex: 0xD9668F).opacity(0.35))
                         .frame(width: max(80, CGFloat(idle.bodyWidth) * f.k * 1.3), height: 22)
                         .position(x: size.width / 2, y: size.height * 0.8)
-                    ForEach(items.filter(\.behind)) { p in placed(p, f, stage: size) }
                     TimelineView(.animation(minimumInterval: 1.0 / 12)) { tl in
-                        Image(decorative: idle.frame(at: tl.date.timeIntervalSinceReferenceDate), scale: 1)
-                            .resizable().interpolation(.none)
-                            .frame(width: idle.size.width * f.k, height: idle.size.height * f.k)
-                            .position(f.centre)
+                        // what it wears moves with it (OutfitMotion), as on the home screen
+                        let t = tl.date.timeIntervalSinceReferenceDate
+                        let motion = OutfitMotion(idle: idle, anim: idle, t: t)
+                        ZStack {
+                            ForEach(items.filter(\.behind)) { p in placed(p, f, stage: size, motion: motion) }
+                            Image(decorative: idle.frame(at: t), scale: 1)
+                                .resizable().interpolation(.none)
+                                .frame(width: idle.size.width * f.k, height: idle.size.height * f.k)
+                                .position(f.centre)
+                                .allowsHitTesting(false)
+                            ForEach(items.filter { !$0.behind }) { p in placed(p, f, stage: size, motion: motion) }
+                        }
                     }
-                    .allowsHitTesting(false)
-                    ForEach(items.filter { !$0.behind }) { p in placed(p, f, stage: size) }
                     Color.clear
                         .contentShape(Rectangle())
                         .dropDestination(for: String.self) { ids, at in
@@ -211,8 +216,9 @@ struct DressUpView: View {
 
     /// One worn accessory: tap to pick it, drag to move it (off the stage takes it off).
     @ViewBuilder
-    private func placed(_ p: PlacedAccessory, _ f: Fit, stage: CGSize) -> some View {
+    private func placed(_ p: PlacedAccessory, _ f: Fit, stage: CGSize, motion: OutfitMotion?) -> some View {
         if let img = AccessoryArt.image(p.item) {
+            let d = motion?.offset(y: p.y) ?? .zero
             let w = CGFloat(img.width) * f.k * p.scale, h = CGFloat(img.height) * f.k * p.scale
             let on = p.id == selection
             Image(decorative: img, scale: 1)
@@ -256,7 +262,7 @@ struct DressUpView: View {
                             }
                         }
                 )
-                .position(x: f.centre.x + CGFloat(p.x) * f.k, y: f.centre.y + CGFloat(p.y) * f.k)
+                .position(x: f.centre.x + (CGFloat(p.x) + d.width) * f.k, y: f.centre.y + (CGFloat(p.y) + d.height) * f.k)
                 .accessibilityLabel(Accessory.byID[p.item]?.name ?? p.item)
         }
     }

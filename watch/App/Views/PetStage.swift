@@ -100,8 +100,9 @@ struct PetStage: View {
             let img = Image(decorative: frame, scale: 1).resizable().interpolation(.none)
             let dressed = !outfit.isEmpty && !p.silhouette && p.action != .sleep && !state.evolving
             let centre = CGPoint(x: size.width / 2 + p.x, y: cy)
+            let motion = dressed ? OutfitMotion(idle: idle, anim: anim, t: t) : nil
             if dressed {
-                OutfitLayer(items: outfit.filter(\.behind), k: scale, centre: centre).opacity(p.opacity)
+                OutfitLayer(items: outfit.filter(\.behind), k: scale, centre: centre, motion: motion).opacity(p.opacity)
             }
             Group {
                 if p.silhouette {
@@ -116,7 +117,7 @@ struct PetStage: View {
             .opacity(p.opacity)
             // dressed, except asleep (lying down) and while it changes form
             if dressed {
-                OutfitLayer(items: outfit.filter { !$0.behind }, k: scale, centre: centre).opacity(p.opacity)
+                OutfitLayer(items: outfit.filter { !$0.behind }, k: scale, centre: centre, motion: motion).opacity(p.opacity)
             }
             effects(t: t, x: size.width / 2 + p.x, headY: headY)
         } else if sprites.hasFailed(p.dex, shiny: state.shiny) {

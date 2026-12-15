@@ -117,16 +117,45 @@ extension GameStore {
     }
 }
 
+/// How the Pokémon has moved in the frame shown, for what it wears to move with it.
+/// An outfit is placed on the first idle frame; in any other frame the head and
+/// the feet are somewhere else, and each accessory moves between the two by how
+/// high it sits: when only the head moves (a breath, a nod) a hat goes all the way,
+/// a bow tie partly, a skirt not at all; when the whole body moves (a hop, a step)
+/// everything goes with it.
+struct OutfitMotion {
+    let head: CGSize, base: CGSize   // how far each moved
+    let top: Double, foot: Double    // their heights in the first idle frame
+
+    init?(idle: SpriteAnimation, anim: SpriteAnimation, t: Double) {
+        guard let h0 = idle.heads.first, let b0 = idle.bases.first, let now = anim.body(at: t) else { return nil }
+        top = h0.y
+        foot = b0.y
+        head = CGSize(width: now.head.x - h0.x, height: now.head.y - h0.y)
+        base = CGSize(width: now.base.x - b0.x, height: now.base.y - b0.y)
+    }
+
+    /// In sprite pixels, for an accessory at height `y` (from the frame's centre).
+    func offset(y: Double) -> CGSize {
+        let w = foot - top > 1 ? min(1, max(0, (foot - y) / (foot - top))) : 1
+        // whole pixels, as the sprite moves
+        return CGSize(width: (base.width + (head.width - base.width) * w).rounded(),
+                      height: (base.height + (head.height - base.height) * w).rounded())
+    }
+}
+
 /// An outfit drawn over a Pokémon: `centre` is where its sprite frame's centre
-/// is on screen, `k` points per sprite pixel.
+/// is on screen, `k` points per sprite pixel, `motion` how the frame shown has moved.
 struct OutfitLayer: View {
     let items: [PlacedAccessory]
     let k: CGFloat
     let centre: CGPoint
+    var motion: OutfitMotion? = nil
 
     var body: some View {
         ZStack {
             ForEach(items) { p in
+                let d = motion?.offset(y: p.y) ?? .zero
                 if let img = AccessoryArt.image(p.item) {
                     Image(decorative: img, scale: 1)
                         .resizable()
@@ -134,7 +163,7 @@ struct OutfitLayer: View {
                         .frame(width: CGFloat(img.width) * k * p.scale, height: CGFloat(img.height) * k * p.scale)
                         .scaleEffect(x: p.flipped ? -1 : 1, y: 1)
                         .rotationEffect(.degrees(p.rotation))
-                        .position(x: centre.x + CGFloat(p.x) * k, y: centre.y + CGFloat(p.y) * k)
+                        .position(x: centre.x + (CGFloat(p.x) + d.width) * k, y: centre.y + (CGFloat(p.y) + d.height) * k)
                 }
             }
         }

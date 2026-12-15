@@ -49,17 +49,30 @@ struct SpriteAnimation: Sendable {
     let footRow: Int         // lowest opaque row (+1) across frames, to stand on the ground
     let topRow: Int          // highest opaque row across frames
     var bodyWidth = 0        // opaque columns across frames (0: not measured)
+    /// Where the head and the feet are in each frame, in sprite pixels from the
+    /// frame's centre (PMDDecoder.track): what's worn moves with them.
+    var heads: [CGPoint] = []
+    var bases: [CGPoint] = []
 
     var cycle: Double { durations.reduce(0, +) }
 
-    func frame(at t: Double) -> CGImage {
-        guard frames.count > 1, cycle > 0 else { return frames[0] }
+    func frame(at t: Double) -> CGImage { frames[index(at: t)] }
+
+    func index(at t: Double) -> Int {
+        guard frames.count > 1, cycle > 0 else { return 0 }
         var x = t.truncatingRemainder(dividingBy: cycle)
         for (i, d) in durations.enumerated() {
-            if x < d { return frames[i] }
+            if x < d { return i }
             x -= d
         }
-        return frames[frames.count - 1]
+        return frames.count - 1
+    }
+
+    /// The head and the feet in the frame shown at `t`.
+    func body(at t: Double) -> (head: CGPoint, base: CGPoint)? {
+        let i = index(at: t)
+        guard heads.indices.contains(i), bases.indices.contains(i) else { return nil }
+        return (heads[i], bases[i])
     }
 }
 
@@ -157,7 +170,14 @@ enum PMDDecoder {
             guard let sheet = images[sheetName] else { continue }
             if let a = slice(sheet: sheet, anim: anim, row: row ?? action.row) { out[action] = a }
         }
-        guard out[.idle] != nil else { throw SpriteError.noIdle }
+        guard let idle = out[.idle] else { throw SpriteError.noIdle }
+        if row == nil {   // what's worn follows the head (not needed in battle)
+            for (k, a) in out {
+                let (heads, bases) = track(idle: idle, anim: a)
+                out[k]?.heads = heads
+                out[k]?.bases = bases
+            }
+        }
         return SpriteSet(animations: out)
     }
 
@@ -213,5 +233,82 @@ enum PMDDecoder {
             }
         }
         return top >= foot ? (0, height, width) : (top, foot, right - left)
+    }
+
+    /// Which pixels of a frame are opaque, row by row from the top.
+    static func mask(_ f: CGImage, width: Int, height: Int) -> [Bool] {
+        let bytesPerRow = width * 4
+        var buf = [UInt8](repeating: 0, count: bytesPerRow * height)
+        buf.withUnsafeMutableBytes { ptr in
+            guard let ctx = CGContext(data: ptr.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                                      bytesPerRow: bytesPerRow, space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
+            ctx.draw(f, in: CGRect(x: 0, y: 0, width: width, height: height))
+        }
+        return (0..<(width * height)).map { buf[$0 * 4 + 3] >= 128 }
+    }
+
+    /// Where the head and the feet are in each frame of `anim` (SpriteAnimation
+    /// .heads, .bases). A part of the body in the first idle frame (the upper half,
+    /// the lowest third), with a margin of the empty space around it, is matched
+    /// against each frame: the shift where the most pixels agree is how far that
+    /// part has moved. The whole part counts, so ears that fold or a tail that
+    /// swings don't throw it off, and the empty margin keeps it from sinking into
+    /// the rest of the body.
+    static func track(idle: SpriteAnimation, anim: SpriteAnimation) -> (heads: [CGPoint], bases: [CGPoint]) {
+        let iw = Int(idle.size.width), ih = Int(idle.size.height)
+        let ref = mask(idle.frames[0], width: iw, height: ih)
+        var top = ih, foot = 0, left = iw, right = 0
+        for y in 0..<ih { for x in 0..<iw where ref[y * iw + x] {
+            top = min(top, y); foot = max(foot, y + 1); left = min(left, x); right = max(right, x + 1)
+        } }
+        let head = CGPoint(x: 0, y: Double(top) - Double(ih) / 2)
+        let base = CGPoint(x: 0, y: Double(foot) - Double(ih) / 2)
+        let n = anim.frames.count
+        guard top < foot else { return (Array(repeating: head, count: n), Array(repeating: base, count: n)) }
+        let body = foot - top
+
+        // a window of the reference, centre-relative: (x, y, opaque)
+        func window(_ rows: Range<Int>) -> [(Int, Int, Bool)] {
+            var w: [(Int, Int, Bool)] = []
+            for y in max(0, rows.lowerBound)..<min(ih, rows.upperBound) {
+                for x in max(0, left - 2)..<min(iw, right + 2) { w.append((x - iw / 2, y - ih / 2, ref[y * iw + x])) }
+            }
+            return w
+        }
+        let upper = window((top - 3)..<(top + max(2, body / 2)))
+        let lower = window((foot - max(2, body / 3))..<(foot + 3))
+        let aw = Int(anim.size.width), ah = Int(anim.size.height)
+        let rx = min(10, max(3, body / 3)), ry = min(18, max(4, body / 2))
+
+        func shift(_ win: [(Int, Int, Bool)], in cur: [Bool]) -> (Int, Int) {
+            var best = (score: -1, dx: 0, dy: 0)
+            func tryShift(_ dx: Int, _ dy: Int) {
+                var score = 0
+                for (x, y, o) in win {
+                    let cx = x + dx + aw / 2, cy = y + dy + ah / 2
+                    let c = cx >= 0 && cx < aw && cy >= 0 && cy < ah && cur[cy * aw + cx]
+                    if c == o { score += 1 }
+                }
+                // ties: the smaller move
+                if score > best.score || (score == best.score && abs(dx) + abs(dy) < abs(best.dx) + abs(best.dy)) {
+                    best = (score, dx, dy)
+                }
+            }
+            // every other shift, then the ones around the best of those
+            for dy in stride(from: -ry, through: ry, by: 2) { for dx in stride(from: -rx, through: rx, by: 2) { tryShift(dx, dy) } }
+            let (cx, cy) = (best.dx, best.dy)
+            for dy in (cy - 1)...(cy + 1) { for dx in (cx - 1)...(cx + 1) where dx != cx || dy != cy { tryShift(dx, dy) } }
+            return (best.dx, best.dy)
+        }
+
+        var heads: [CGPoint] = [], bases: [CGPoint] = []
+        for f in anim.frames {
+            let cur = mask(f, width: aw, height: ah)
+            let h = shift(upper, in: cur), b = shift(lower, in: cur)
+            heads.append(CGPoint(x: head.x + Double(h.0), y: head.y + Double(h.1)))
+            bases.append(CGPoint(x: base.x + Double(b.0), y: base.y + Double(b.1)))
+        }
+        return (heads, bases)
     }
 }

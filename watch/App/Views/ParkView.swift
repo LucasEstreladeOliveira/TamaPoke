@@ -72,13 +72,14 @@ struct ParkView: View {
             // dressed as in the dressing room (not while lying asleep)
             let outfit = s.sleeping ? [] : game.outfit(slot: s.id)
             let centre = CGPoint(x: feet.x, y: centreY)
+            let motion = outfit.isEmpty ? nil : OutfitMotion(idle: idle, anim: anim, t: s.t)
             figure = AnyView(ZStack {
-                OutfitLayer(items: outfit.filter(\.behind), k: k, centre: centre)
+                OutfitLayer(items: outfit.filter(\.behind), k: k, centre: centre, motion: motion)
                 Image(decorative: anim.frame(at: s.t), scale: 1)
                     .resizable().interpolation(.none)
                     .frame(width: anim.size.width * k, height: anim.size.height * k)
                     .position(centre)
-                OutfitLayer(items: outfit.filter { !$0.behind }, k: k, centre: centre)
+                OutfitLayer(items: outfit.filter { !$0.behind }, k: k, centre: centre, motion: motion)
             })
         } else {
             let w = 30 * sc * 1.6, h = 36 * sc * 1.6
