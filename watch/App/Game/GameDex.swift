@@ -128,6 +128,9 @@ final class GameDex: ObservableObject {
                 }
                 UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: "gamedex.checked")
                 status = .idle
+            } catch LinkError.refused(let why) where why == "not found" {
+                // a Link started before it served the watch its Pokédex
+                status = .failed("TamaPoke Link on your Mac needs a restart to send the Pokédex. Restart it, then try again.")
             } catch {
                 status = .failed(error.localizedDescription)
             }
