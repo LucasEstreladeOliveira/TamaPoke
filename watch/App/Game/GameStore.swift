@@ -205,6 +205,52 @@ final class GameStore: ObservableObject {
     /// The team as the Mac should see it, levels aside.
     private var teamKey: String {
         team.map { "\($0.isEgg ? 0 : $0.species)/\($0.shiny)/\(name(of: $0))/\($0.visitor)" }.joined(separator: ",")
+            + "|" + caught.map(\.id).joined(separator: ",")   // a catch to send is a change too
+    }
+
+    // MARK: Pokémon caught in wild battles, waiting to go to the PC
+
+    /// A wild Pokémon caught in an Ultra Ball (BattleView). It's kept here until
+    /// the Mac has it; then it goes into a PC box of the game save, as a new
+    /// Pokémon with you as its trainer.
+    struct Catch: Codable, Identifiable {
+        let id: String
+        let species: Int
+        let level: Int
+        let shiny: Bool
+        let at: Date
+    }
+
+    @Published private(set) var caught: [Catch] = GameStore.loadCaught()
+    private static let caughtKey = "caught.pending"
+
+    private static func loadCaught() -> [Catch] {
+        guard let d = UserDefaults.standard.data(forKey: caughtKey) else { return [] }
+        return (try? JSONDecoder().decode([Catch].self, from: d)) ?? []
+    }
+
+    private func saveCaught() {
+        UserDefaults.standard.set(try? JSONEncoder().encode(caught), forKey: Self.caughtKey)
+    }
+
+    func recordCatch(species: Int, level: Int, shiny: Bool) {
+        caught.append(Catch(id: "catch-" + UUID().uuidString, species: species, level: level, shiny: shiny, at: Date()))
+        saveCaught()
+        syncIfTeamChanged()   // send it on its way (the team key includes catches)
+    }
+
+    /// Hand the catches to the Mac; each leaves the list once the Mac has it.
+    private func sendCatches() async -> [String] {
+        var sent: [String] = []
+        for c in caught {
+            let body = LinkClient.CaughtDeposit(id: c.id, slot: -1, species: c.species, level: c.level, shiny: c.shiny,
+                                                caught: true, ball: 2)
+            guard (try? await LinkClient.post("/api/watch/deposit", body, as: LinkClient.OK.self)) != nil else { break }
+            caught.removeAll { $0.id == c.id }
+            saveCaught()
+            sent.append(Dex.name(c.species))
+        }
+        return sent
     }
     private var syncedKey: String?
     private var failedKey: String?
@@ -212,7 +258,7 @@ final class GameStore: ObservableObject {
     private var pendingSync: Task<Void, Never>?
 
     private func syncIfTeamChanged() {
-        guard LinkConfig.isConfigured, !link.syncing, pendingSync == nil, !team.isEmpty else { return }
+        guard LinkConfig.isConfigured, !link.syncing, pendingSync == nil, !team.isEmpty || !caught.isEmpty else { return }
         let key = teamKey
         guard key != syncedKey else { return }
         if key == failedKey, Date().timeIntervalSince(failedAt) < 3600 { return }
@@ -279,6 +325,7 @@ final class GameStore: ObservableObject {
                 _ = try? await LinkClient.post("/api/watch/ack", LinkClient.Ack(ids: [], team: teamEntries()),
                                                as: LinkClient.OK.self)
             }
+            sent += await sendCatches()
             link.waiting = reply.outbox.filter { !have.contains($0.id) && !arrived.contains($0.id) }.count
             link.lastSync = Date()
             link.failed = false

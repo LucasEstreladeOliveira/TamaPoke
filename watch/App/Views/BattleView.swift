@@ -2,7 +2,10 @@ import SwiftUI
 
 /// Training as a wild battle: a random Pokémon appears, you tap to tackle it,
 /// fill a charge meter for a special attack, and swipe to dodge its attacks
-/// (it warns with a "!" first). Trains STRENGTH through the engine's training
+/// (it warns with a "!" first). You can also try to catch it with one of three
+/// Ultra Balls: the less HP it has left the likelier (the games' formula), the
+/// ball wobbles up to three times, and after the third miss it flees. A catch
+/// goes to a PC box of the game save on the next sync (GameStore.recordCatch). Trains STRENGTH through the engine's training
 /// bag call (Pet::trainStrength, ~4 hits = 1 point, at most +18 a session), so
 /// the reward is the board's; winning counts as extra hits.
 struct BattleView: View {
@@ -70,6 +73,7 @@ struct BattleView: View {
                     .position(x: foeAt.x + 22, y: foeAt.y - 46)
             }
             sprite(me, pose: battle.mePose(now: now, from: meAt, toward: foeAt), at: meAt, k: base, now: now)
+            if let toss = battle.toss { ball(toss, foeAt: foeAt, meAt: meAt, now: now) }
             ForEach(battle.popups) { p in
                 let age = now.timeIntervalSince(p.at)
                 if age >= 0 && age < 0.8 {
@@ -81,6 +85,95 @@ struct BattleView: View {
                         .position(x: at.x + p.dx, y: at.y - 40 - CGFloat(age) * 28)
                         .opacity(1 - max(0, age - 0.5) / 0.3)
                 }
+            }
+        }
+    }
+
+    // MARK: the Ultra Ball
+
+    private static let ballSize: CGFloat = 18
+
+    /// The ball through a throw: its arc, the flash as the Pokémon goes in, the
+    /// drop and bounce, the wobbles, then the stars or the burst.
+    @ViewBuilder
+    private func ball(_ toss: Battle.Toss, foeAt: CGPoint, meAt: CGPoint, now: Date) -> some View {
+        let t = now.timeIntervalSince(toss.at)
+        let d = Self.ballSize
+        let start = CGPoint(x: meAt.x + 16, y: meAt.y - 50)
+        let hover = CGPoint(x: foeAt.x, y: foeAt.y - 34)
+        let ground = foeAt.y - d / 2
+        let decide = toss.decideAfter
+        if t < Battle.Toss.flight {
+            let u = t / Battle.Toss.flight
+            UltraBall()
+                .frame(width: d, height: d)
+                .rotationEffect(.degrees(u * 720))
+                .position(x: start.x + (hover.x - start.x) * u,
+                          y: start.y + (hover.y - start.y) * u - CGFloat(sin(u * .pi)) * 55)
+        } else if toss.caught || t < decide {
+            let (y, tilt) = Self.ballRest(t, hover: hover.y, ground: ground, toss: toss)
+            ZStack {
+                if t < Battle.Toss.absorbEnd {   // the Pokémon goes in as red light
+                    let a = (t - Battle.Toss.flight) / (Battle.Toss.absorbEnd - Battle.Toss.flight)
+                    Circle().fill(Color(hex: 0xFF6A5A).opacity(0.55 * (1 - a)))
+                        .frame(width: 60 * (1 - a) + d, height: 60 * (1 - a) + d)
+                        .position(x: hover.x, y: hover.y)
+                }
+                UltraBall(lightOff: toss.caught && t >= decide)
+                    .frame(width: d, height: d)
+                    .rotationEffect(.degrees(tilt), anchor: .bottom)
+                    .position(x: hover.x, y: y)
+                if toss.caught && t >= decide { stars(t - decide, above: CGPoint(x: hover.x, y: ground - d / 2)) }
+            }
+        } else if t < decide + 0.3 {   // it bursts out
+            let a = (t - decide) / 0.3
+            Circle().fill(Color.white.opacity(0.8 * (1 - a)))
+                .frame(width: d + 40 * a, height: d + 40 * a)
+                .position(x: hover.x, y: ground)
+        }
+    }
+
+    /// Where the ball is between being hit and the end: hovering while the
+    /// Pokémon goes in, dropping with a bounce, wobbling on the ground.
+    private static func ballRest(_ t: Double, hover: CGFloat, ground: CGFloat, toss: Battle.Toss) -> (CGFloat, Double) {
+        if t < Battle.Toss.absorbEnd { return (hover, 0) }
+        if t < Battle.Toss.landed {
+            let u = (t - Battle.Toss.absorbEnd) / (Battle.Toss.landed - Battle.Toss.absorbEnd)
+            if u < 0.65 {
+                let f = u / 0.65
+                return (hover + (ground - hover) * CGFloat(f * f), 0)
+            }
+            let b = (u - 0.65) / 0.35   // one small bounce
+            return (ground - CGFloat(sin(b * .pi)) * 7, 0)
+        }
+        // wobble i sways for 0.55 s from wobbleStart + i * wobbleGap
+        let w = t - Battle.Toss.wobbleStart
+        if w >= 0 {
+            let i = Int(w / Battle.Toss.wobbleGap)
+            let into = w - Double(i) * Battle.Toss.wobbleGap
+            if i < toss.wobbles && into < 0.55 {
+                return (ground, sin(into / 0.55 * 2 * .pi) * 24)
+            }
+        }
+        return (ground, 0)
+    }
+
+    /// Three stars rising from the ball when it's caught.
+    private func stars(_ t: Double, above p: CGPoint) -> some View {
+        ZStack {
+            ForEach(0..<3, id: \.self) { i in
+                let angle = Double(i - 1) * 0.75          // left, up, right
+                let start = Double(i) * 0.12
+                let u = min(1, max(0, (t - start) / 0.7))
+                let fade = max(0, 1 - max(0, t - start - 0.9) / 0.5)
+                Image(systemName: "star.fill")
+                    .font(.system(size: 9 + 3 * CGFloat(u), weight: .bold))
+                    .foregroundStyle(Color(hex: 0xF7D84A))
+                    .shadow(color: .black.opacity(0.6), radius: 0, x: 1, y: 1)
+                    .rotationEffect(.degrees(u * 180))
+                    .position(x: p.x + CGFloat(sin(angle) * 22 * u),
+                              y: p.y - 4 - CGFloat(cos(angle) * 22 * u))
+                    .opacity(u > 0 ? fade : 0)
             }
         }
     }
@@ -103,6 +196,7 @@ struct BattleView: View {
             .frame(width: anim.size.width * k, height: anim.size.height * k)
             .opacity(pose.opacity)
             .colorMultiply(pose.tint)
+            .scaleEffect(pose.scale)
             .position(x: feet.x + pose.offset.width, y: centreY + pose.offset.height)
     }
 
@@ -136,8 +230,16 @@ struct BattleView: View {
                 .padding(.horizontal, 8)
                 .padding(.bottom, 10)
             }
-        case .fight, .won, .lost:
+        case .fight, .catching, .won, .lost, .caught, .fled:
             hud(size: size, now: now)
+            if let m = battle.catchMessage(now: now) {
+                Text(m)
+                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    .background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 10))
+                    .position(x: size.width / 2, y: size.height * 0.66)   // below the ball, clear of its stars
+            }
             if let r = battle.result, now.timeIntervalSince(r.at) > 1.1 {
                 resultCard(r)
             }
@@ -160,6 +262,10 @@ struct BattleView: View {
             }
             chargeButton(now: now)
                 .position(x: size.width * 0.15, y: size.height * 0.5)
+            if battle.phase == .fight {   // out of the way while a throw plays out
+                ballButton(now: now)
+                    .position(x: size.width * 0.86, y: size.height * 0.66)
+            }
             if battle.phase == .fight, let since = battle.fightSince, now.timeIntervalSince(since) < 2.5 {
                 Text("Tap: tackle · Swipe: dodge")
                     .font(.system(size: 11, weight: .semibold, design: .rounded))
@@ -223,11 +329,40 @@ struct BattleView: View {
         .disabled(!full || battle.phase != .fight)
     }
 
+    /// Throw an Ultra Ball: three per battle. It pulses once the wild one is weak.
+    private func ballButton(now: Date) -> some View {
+        let left = battle.ballsLeft
+        let weak = battle.foe.map { battle.foeHP / $0.maxHP < 0.5 } ?? false
+        let ready = battle.phase == .fight && left > 0 && battle.foeHP > 0
+        let pulse = ready && weak ? 1 + 0.08 * sin(now.timeIntervalSinceReferenceDate * 6) : 1
+        return Button {
+            battle.throwBall(now: .now)
+        } label: {
+            ZStack(alignment: .bottomTrailing) {
+                Circle().fill(.black.opacity(0.5)).frame(width: 34, height: 34)
+                    .overlay(UltraBall().frame(width: 22, height: 22))
+                Text("×\(left)")
+                    .font(.system(size: 9, weight: .heavy, design: .rounded))
+                    .padding(.horizontal, 3)
+                    .background(Color(hex: 0xF7D84A), in: Capsule())
+                    .foregroundStyle(.black)
+                    .offset(x: 4, y: 2)
+            }
+            .scaleEffect(pulse)
+            .opacity(left > 0 ? 1 : 0.4)
+        }
+        .buttonStyle(.plain)
+        .disabled(!ready)
+    }
+
     private func resultCard(_ r: Battle.Result) -> some View {
         VStack(spacing: 6) {
             Text(r.title)
                 .font(.system(size: 15, weight: .bold, design: .rounded))
                 .multilineTextAlignment(.center)
+            if let note = r.note {
+                Text(note).font(.footnote).multilineTextAlignment(.center)
+            }
             Text(r.gain > 0 ? "STRENGTH +\(r.gain)" : r.maxed ? "STRENGTH is maxed out" : "Not enough hits to train")
                 .font(.footnote).foregroundStyle(.secondary)
             HStack(spacing: 6) {
@@ -249,7 +384,7 @@ struct BattleView: View {
 
 @MainActor
 final class Battle: ObservableObject {
-    enum Phase { case searching, intro, fight, won, lost }
+    enum Phase { case searching, intro, fight, catching, won, lost, caught, fled }
 
     struct Fighter {
         let dex: Int
@@ -278,9 +413,26 @@ final class Battle: ObservableObject {
         var offset: CGSize = .zero
         var opacity: Double = 1
         var tint: Color = .white
+        var scale: CGFloat = 1
     }
 
-    struct Result { let title: String; let gain: Int; let maxed: Bool; let at: Date }
+    struct Result { let title: String; var note: String? = nil; let gain: Int; let maxed: Bool; let at: Date }
+
+    /// One Ultra Ball thrown. Times are seconds after the throw.
+    struct Toss {
+        static let flight = 0.55        // through the air
+        static let absorbEnd = 0.95     // the Pokémon goes in
+        static let landed = 1.3         // dropped and bounced
+        static let wobbleStart = 1.6
+        static let wobbleGap = 1.0
+        let at: Date
+        let wobbles: Int                // 0…3
+        let caught: Bool
+        var decideAfter: Double { Self.wobbleStart + Double(wobbles) * Self.wobbleGap }
+        var told = false                // its outcome has been played (haptics, record)
+    }
+
+    static let balls = 3
 
     @Published private(set) var phase: Phase = .searching
     @Published private(set) var me: Fighter?
@@ -291,6 +443,10 @@ final class Battle: ObservableObject {
     @Published private(set) var popups: [Popup] = []
     @Published private(set) var result: Result?
     @Published private(set) var biome = 0
+    @Published private(set) var ballsLeft = Battle.balls
+    @Published private(set) var toss: Toss?
+    private var fleeAt: Date?
+    private var wobbleBuzzed = 0
     private(set) var fightSince: Date?
 
     private weak var game: GameStore?
@@ -323,6 +479,9 @@ final class Battle: ObservableObject {
         popups = []
         charge = 0
         tackles = 0; specials = 0
+        ballsLeft = Self.balls
+        toss = nil
+        fleeAt = nil
         warnAt = nil
         nextFoeAttack = .distantFuture
         let s = game.state
@@ -436,7 +595,87 @@ final class Battle: ObservableObject {
         foeHP = max(0, foeHP - dmg)
         popups.append(Popup(text: "-\(Int(dmg.rounded()))", at: impact, onFoe: true,
                             color: big ? Color(hex: 0xF7D84A) : .white, big: big))
-        if foeHP <= 0 { end(won: true, now: impact) }
+        if foeHP <= 0 { finish(.won, now: impact) }
+    }
+
+    // MARK: catching
+
+    /// The chance an Ultra Ball catches it now: the games' formula, a =
+    /// (3·maxHP − 2·HP) · rate · ball / (3·maxHP), out of 255. The species' catch
+    /// rate goes by how rare it is; an Ultra Ball counts double.
+    func catchChance() -> Double {
+        guard let foe else { return 0 }
+        let rate: Double
+        switch Dex.rarity(foe.dex) {
+        case Int(TP_RARITY_LEGENDARY): rate = 6
+        case Int(TP_RARITY_RARE): rate = 45
+        case Int(TP_RARITY_EVO): rate = 90
+        default: rate = 190
+        }
+        let m = foe.maxHP, h = max(1, foeHP)
+        let a = (3 * m - 2 * h) * rate * 2 / (3 * m)
+        return min(1, a / 255)
+    }
+
+    func throwBall(now: Date) {
+        guard phase == .fight, ballsLeft > 0, foeHP > 0 else { return }
+        ballsLeft -= 1
+        warnAt = nil   // it can't attack from inside the ball
+        // as in the games: four checks, each passing with chance^(1/4); the
+        // ball wobbles once per check passed (at most three), all four catch it
+        let q = pow(catchChance(), 0.25)
+        var passed = 0
+        while passed < 4 && Double.random(in: 0..<1) < q { passed += 1 }
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments   // screenshots: -passes 0…4
+        if let i = args.firstIndex(of: "-passes"), i + 1 < args.count, let n = Int(args[i + 1]) { passed = n }
+        #endif
+        toss = Toss(at: now, wobbles: min(3, passed), caught: passed == 4)
+        wobbleBuzzed = 0
+        phase = .catching
+        Haptics.play(9)
+    }
+
+    private func tickCatch(now: Date) {
+        guard var toss, let foe else { return }
+        let t = now.timeIntervalSince(toss.at)
+        // a tap on the wrist with each wobble
+        let w = Int(max(0, t - Toss.wobbleStart) / Toss.wobbleGap) + (t >= Toss.wobbleStart ? 1 : 0)
+        if w > wobbleBuzzed && w <= toss.wobbles { wobbleBuzzed = w; Haptics.play(1) }
+        let decide = toss.decideAfter
+        if t >= decide && !toss.told {
+            toss.told = true
+            self.toss = toss
+            if toss.caught {
+                game?.recordCatch(species: foe.dex, level: foe.level, shiny: foe.shiny)
+                Haptics.play(4)
+            } else {
+                Haptics.play(7)
+            }
+        }
+        if toss.caught {
+            if t >= decide + 0.8 && phase == .catching { finish(.caught, now: now) }
+        } else if t >= decide + 1.2 {
+            if ballsLeft > 0 {
+                self.toss = nil
+                phase = .fight
+                nextFoeAttack = now.addingTimeInterval(1.8)
+            } else {
+                self.toss = nil
+                fleeAt = now
+                finish(.fled, now: now)
+            }
+        }
+    }
+
+    /// The game's line for how the throw went.
+    func catchMessage(now: Date) -> String? {
+        guard let toss, let foe, result == nil else { return nil }
+        let t = now.timeIntervalSince(toss.at)
+        guard t >= toss.decideAfter else { return nil }
+        if toss.caught { return "Gotcha! \(foe.name) was caught!" }
+        return ["Oh no! The Pokémon broke free!", "Aww! It appeared to be caught!",
+                "Aargh! Almost had it!", "Gah! It was so close, too!"][toss.wobbles]
     }
 
     func dodge(now: Date, toward dx: CGFloat) {
@@ -448,6 +687,7 @@ final class Battle: ObservableObject {
 
     func tick(now: Date) {
         popups.removeAll { now.timeIntervalSince($0.at) > 1 }
+        if phase == .catching { tickCatch(now: now); return }
         guard phase == .fight, let me, let foe else { return }
         if warnAt == nil, now >= nextFoeAttack {
             warnAt = now
@@ -465,27 +705,45 @@ final class Battle: ObservableObject {
                 myHurtAt = now.addingTimeInterval(Self.lungeLength / 2)
                 popups.append(Popup(text: "-\(Int(dmg.rounded()))", at: myHurtAt, onFoe: false, color: Color(hex: 0xFF8A80)))
                 Haptics.play(7)
-                if myHP <= 0 { end(won: false, now: myHurtAt); return }
+                if myHP <= 0 { finish(.lost, now: myHurtAt); return }
             }
             let pace = pow(me.spe / max(1, foe.spe), 0.4)
             nextFoeAttack = now.addingTimeInterval(min(3.5, max(1.3, 2.3 * pace * Double.random(in: 0.8...1.2))))
         }
     }
 
-    private func end(won: Bool, now: Date) {
-        guard phase == .fight, let game, let me, let foe else { return }
-        phase = won ? .won : .lost
+    private func finish(_ end: Phase, now: Date) {
+        guard phase == .fight || phase == .catching, let game, let me, let foe else { return }
+        phase = end
         warnAt = nil
-        let gain = game.trainStrength(tackles + specials * 4 + (won ? 16 : 0))
-        result = Result(title: won ? "The wild \(foe.name) fainted!" : "\(me.name) fainted…", gain: gain, maxed: game.state.trAtk >= 100, at: now)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { Haptics.play(won ? 6 : 7) }
+        let good = end == .won || end == .caught
+        let gain = game.trainStrength(tackles + specials * 4 + (good ? 16 : 0))
+        let maxed = game.state.trAtk >= 100
+        switch end {
+        case .won:
+            result = Result(title: "The wild \(foe.name) fainted!", gain: gain, maxed: maxed, at: now)
+        case .caught:
+            result = Result(title: "Gotcha! \(foe.name) was caught!",
+                            note: LinkConfig.isConfigured ? "It goes to a PC box in your game on the next sync."
+                                                          : "It goes to a PC box in your game once TamaPoke Link is set up.",
+                            gain: gain, maxed: maxed, at: now.addingTimeInterval(-0.3))   // after the stars
+        case .fled:
+            result = Result(title: "The wild \(foe.name) fled!", gain: gain, maxed: maxed, at: now.addingTimeInterval(-0.3))
+        default:
+            result = Result(title: "\(me.name) fainted…", gain: gain, maxed: maxed, at: now)
+        }
+        if end == .won || end == .lost {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { Haptics.play(end == .won ? 6 : 7) }
+        }
     }
 
     #if DEBUG
     func autoplay(now: Date) {
         if phase == .intro, now.timeIntervalSince(introAt) > 2 { fight(now: now) }
         if phase == .fight {
-            if charge >= 1 { special(now: now) } else if Int.random(in: 0..<4) == 0 { tackle(now: now) }
+            if let foe, foeHP / foe.maxHP < 0.45, ProcessInfo.processInfo.arguments.contains("-passes") {
+                throwBall(now: now)
+            } else if charge >= 1 { special(now: now) } else if Int.random(in: 0..<4) == 0 { tackle(now: now) }
         }
     }
     #endif
@@ -547,6 +805,30 @@ final class Battle: ObservableObject {
             p.opacity = Int(hurt * 20) % 2 == 0 ? 1 : 0.5
         }
         if phase == .won { faint(&p, now: now) }
+        if let toss {   // into the ball as red light, and out again if it breaks free
+            let t = now.timeIntervalSince(toss.at)
+            if t >= Toss.flight {
+                let decide = toss.decideAfter
+                if toss.caught || t < decide {
+                    let a = min(1, (t - Toss.flight) / (Toss.absorbEnd - Toss.flight))
+                    p.scale = CGFloat(1 - a)
+                    p.tint = Color(red: 1, green: 0.45, blue: 0.4)
+                    p.opacity = 1 - a * 0.5
+                    if a >= 1 { p.opacity = 0 }
+                } else {
+                    let a = min(1, (t - decide) / 0.3)
+                    p.scale = CGFloat(a)
+                    p.action = .hurt
+                    p.since = toss.at.addingTimeInterval(decide)
+                }
+            }
+        }
+        if phase == .caught { p.opacity = 0 }
+        if let f = fleeAt {   // runs off
+            let t = now.timeIntervalSince(f)
+            p.offset.width += CGFloat(t * t) * 260
+            p.opacity = max(0, 1 - t / 0.8)
+        }
         return p
     }
 
@@ -572,5 +854,34 @@ final class Battle: ObservableObject {
         }
         if phase == .lost { faint(&p, now: now) }
         return p
+    }
+}
+
+/// An Ultra Ball: black top with the yellow H, white bottom, the band and button.
+struct UltraBall: View {
+    var lightOff = false
+
+    var body: some View {
+        Canvas { ctx, size in
+            let r = min(size.width, size.height) / 2
+            let c = CGPoint(x: size.width / 2, y: size.height / 2)
+            let ink = Color(hex: 0x24242C)
+            let ball = Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r))
+            ctx.fill(ball, with: .color(.white))
+            var top = ctx
+            top.clip(to: ball)
+            top.fill(Path(CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: r)), with: .color(Color(hex: 0x33333D)))
+            let bar = r * 0.34
+            for side in [-1.0, 1.0] {
+                top.fill(Path(CGRect(x: c.x + CGFloat(side) * r * 0.58 - bar / 2, y: c.y - r, width: bar, height: r)),
+                         with: .color(Color(hex: 0xF2C230)))
+            }
+            top.fill(Path(CGRect(x: c.x - r, y: c.y - r * 0.11, width: 2 * r, height: r * 0.22)), with: .color(ink))
+            let b = r * 0.34
+            let button = Path(ellipseIn: CGRect(x: c.x - b, y: c.y - b, width: 2 * b, height: 2 * b))
+            ctx.fill(button, with: .color(lightOff ? Color(hex: 0xBDBDC6) : .white))
+            ctx.stroke(button, with: .color(ink), lineWidth: max(1, r * 0.14))
+            ctx.stroke(ball, with: .color(ink), lineWidth: max(1, r * 0.12))
+        }
     }
 }

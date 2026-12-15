@@ -123,6 +123,11 @@ enum LinkClient {
     struct Ack: Encodable { let ids: [String]; let team: [TeamEntry] }
     struct OK: Decodable { let ok: Bool? }
 
+    /// A wild Pokémon caught in a battle, going to the PC (ball 2: Ultra Ball).
+    struct CaughtDeposit: Encodable {
+        let id: String, slot: Int, species: Int, level: Int, shiny: Bool, caught: Bool, ball: Int
+    }
+
     /// A pet going to the PC: from the save (raw is its record) or raised here.
     struct Deposit: Encodable {
         let id: String, slot: Int, species: Int, level: Int, shiny: Bool, nick: String

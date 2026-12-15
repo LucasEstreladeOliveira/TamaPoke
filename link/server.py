@@ -408,7 +408,10 @@ def from_watch(pkg, t, trainer):
             plain = gen5.set_nickname(plain, nick)
         return plain
 
-    # raised on the watch: a new Pokémon, met through a link trade, OT is you
+    # raised on the watch, or caught in a wild battle there: a new Pokémon, met
+    # through a link trade, OT is you. A caught one is in the ball it was caught
+    # with and has a wild one's random IVs; a raised one's come from its genes.
+    caught = bool(pkg.get('caught'))
     per = t.personal(internal)
     pid = random.getrandbits(32)
     if pkg.get('shiny'):
@@ -422,6 +425,9 @@ def from_watch(pkg, t, trainer):
     iv_from_gene = [max(0, min(31, (int(g) - 90) * 31 // 20)) for g in genes]
     ivs = [random.randrange(32), iv_from_gene[0], iv_from_gene[1],
            random.randrange(32), random.randrange(32), iv_from_gene[2]]
+    if caught:
+        ivs = [random.randrange(32) for _ in range(6)]
+    ball = max(1, min(25, int(pkg.get('ball') or 4))) if caught else 4   # 2: Ultra Ball
     ability, hidden = _pick_ability(per, (pid >> 16) & 1)
     learned = []
     for move, lv in t.d['learnsets'][internal]:
@@ -440,7 +446,7 @@ def from_watch(pkg, t, trainer):
         friendship=min(255, per['friendship'] + int(pkg.get('bond', 0))),
         moves=moves, pps=[t.d['movePP'][m] if m < len(t.d['movePP']) else 10 for m in moves],
         female=female, genderless=genderless, met_level=level, met_place=MET_LINK_TRADE,
-        met_date=(today.year - 2000, today.month, today.day))
+        met_date=(today.year - 2000, today.month, today.day), ball=ball)
     if nick:
         plain = gen5.set_nickname(plain, nick)
     return plain
@@ -449,7 +455,8 @@ def from_watch(pkg, t, trainer):
 def inbox_preview(pkg):
     nat = int(pkg.get('species', 0))
     return {'species': nat, 'speciesName': NATIONAL.get(nat, '?'), 'level': int(pkg.get('level', 1)),
-            'shiny': bool(pkg.get('shiny')), 'nick': pkg.get('nick') or '', 'fromSave': bool(pkg.get('raw'))}
+            'shiny': bool(pkg.get('shiny')), 'nick': pkg.get('nick') or '', 'fromSave': bool(pkg.get('raw')),
+            'caught': bool(pkg.get('caught'))}
 
 
 # ---- network helpers -------------------------------------------------------
@@ -1310,7 +1317,8 @@ class Handler(BaseHTTPRequestHandler):
         item = {'id': pid, 'at': time.time(), 'pkg': body, 'preview': inbox_preview(body)}
         STATE.d['inbox'].append(item)
         STATE.d['recalls'] = [r for r in STATE.d['recalls'] if r['slot'] != body.get('slot')]
-        STATE.note(f'{item["preview"]["nick"] or item["preview"]["speciesName"]} came from the watch')
+        name = item["preview"]["nick"] or item["preview"]["speciesName"]
+        STATE.note(f'{name} was caught on the watch' if body.get('caught') else f'{name} came from the watch')
         STATE.save()
         return {'ok': True}
 

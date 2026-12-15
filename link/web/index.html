@@ -237,7 +237,7 @@ function render() {
   $('depositAll').hidden = S.inbox.length < 2 || !!sv.error;
   $('inbox').innerHTML = S.inbox.length ? `<div class="list">${S.inbox.map(i => `
     <div class="row">${img(i.species, i.shiny, i.nick || i.speciesName)}
-      <div class="t"><b>${esc(i.nick || i.speciesName)}${i.shiny ? ' ✨' : ''}</b><small>${i.nick && i.nick !== i.speciesName ? esc(i.speciesName) + ' · ' : ''}Lv ${i.level} · ${i.fromSave ? 'back home' : 'raised on the watch'}</small></div>
+      <div class="t"><b>${esc(i.nick || i.speciesName)}${i.shiny ? ' ✨' : ''}</b><small>${i.nick && i.nick !== i.speciesName ? esc(i.speciesName) + ' · ' : ''}Lv ${i.level} · ${i.fromSave ? 'back home' : i.caught ? 'caught on the watch' : 'raised on the watch'}</small></div>
       <button class="primary" data-deposit="${esc(i.id)}" ${sv.error ? 'disabled' : ''}>Put in box</button></div>`).join('')}</div>`
     : `<div class="empty-note">Pokémon sent from the watch (Status → Send to PC) land here. Then put them in a box of your save.</div>`;
   // log + files
