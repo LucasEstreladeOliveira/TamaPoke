@@ -57,6 +57,9 @@ struct PhoneRoot: View {
     @EnvironmentObject var game: GameStore
     @EnvironmentObject var pair: PairSync
     @State private var tab: PhoneTab = PhoneRoot.initialTab
+    #if DEBUG
+    @State private var debugFeed = ProcessInfo.processInfo.arguments.contains("-feed")
+    #endif
 
     /// Debug builds accept `-tab park|dress|dex|team` (screenshots).
     private static var initialTab: PhoneTab {
@@ -84,6 +87,9 @@ struct PhoneRoot: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                #if DEBUG
+                .fullScreenCover(isPresented: $debugFeed) { FeedView().closeButton() }  // -feed: screenshots
+                #endif
                 MenuBar(tab: $tab)
             }
             .ignoresSafeArea(.keyboard)

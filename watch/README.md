@@ -51,7 +51,7 @@ Swipe up and down (or turn the Digital Crown) between five pages:
 - **PC** (with [TamaPoke Link](../link/README.md) on your Mac): trade
   Pokémon with a Pokémon Boundless Black 2 save. **Sync with PC** on the team card brings in the
   ones you sent from the page, and **Status → Send to PC** sends one back.
-- **Care**: berries (each species secretly loves one), candy, play, training, bath, sleep, pet.
+- **Care**: feeding (drag a berry to it: Cheri, Oran, Lum, Pecha or Sitrus; each species secretly loves one), candy, play, training, bath, sleep, pet.
 - **Bath**: scrub your Pokémon with your finger. Suds foam up and the dirt fades;
   once it's clean, water rinses it and it sparkles. The dirtier, the longer the scrub.
   It gets dirty little by little as hygiene drops (mud splotches, then stink lines),
@@ -124,13 +124,16 @@ The reminders and the automatic PC sync stay on the watch.
 | `App/Views/` | SwiftUI screens and minigames |
 | `App/Game/PairSync.swift` | the game handed between iPhone and watch |
 | `App/Game/Wardrobe.swift`, `AccessoryCatalog.swift` | outfits and the accessories' pixel art |
+| `App/Game/Berry.swift`, `App/Views/FeedView.swift` | the food and the feeding scene |
 | `Phone/` | the iPhone app: tabs, team, the dressing room |
 | `Resources/Sprites/` | bundled starter sprites (`../tools/fetch_watch_sprites.py`) |
+| `Resources/Items/` | the berries' Gen 3 bag sprites (from the pokeemerald decompilation, palettes applied) |
 | `Resources/Scenes/` | pixel-art habitats, 6 biomes × day/dusk/night + drifting clouds (`../tools/make_watch_scenes.py`) |
 | `Resources/Assets.xcassets/AppIcon.appiconset/` | the pixel-art app icon (`../tools/make_watch_icon.py`) |
 
 The firmware build doesn't change. `../dexsel.h` picks `dex.h` (151) unless the
 compiler gets `-DTAMAPOKE_NATIONAL_DEX=1`, which only the watch project passes.
+Likewise the boards have 3 berries; the watch project passes `-DTP_BERRY_KINDS=5`.
 
 Regenerate:
 

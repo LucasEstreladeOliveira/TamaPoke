@@ -21,6 +21,7 @@
 		3680C79A04AD1E5B66A67EA6 /* PhoneTeam.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BC1C911ABA34F1555BDABF9 /* PhoneTeam.swift */; };
 		36C8B4D12EACECF7518E0BB6 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 934F7AA4A9534DC113EA6427 /* Assets.xcassets */; };
 		3758E4012BC1330A113B991E /* AccessoryCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B1F72A4047F4E935327FAF9 /* AccessoryCatalog.swift */; };
+		3AE85F23970BA0B09B554279 /* FeedView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 987B07E9D71A04D335B77C79 /* FeedView.swift */; };
 		3C0EC1F83662640C5DD55ABF /* StarterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5288EF4BB28CFA97A3D96F2 /* StarterView.swift */; };
 		3CA4467450AA69CC0185382B /* TamaPokeWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = F6C5D8AAB2A685CDC97CE42E /* TamaPokeWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		42A7FE86FF9FB9F3E836E270 /* SpriteStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94FA8FE3C0F03040B4C5BA36 /* SpriteStore.swift */; };
@@ -29,6 +30,7 @@
 		4A432F45506D54B200E8060A /* BattleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 363C01514E26BBB7DF814958 /* BattleView.swift */; };
 		5092CCC1B1C81BB730B8981C /* PetStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81440DF66752C4B47B774980 /* PetStage.swift */; };
 		52655671DB5116B7F7CB4A0F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CA7BB22EB2EA7FD76BBC2A7C /* Assets.xcassets */; };
+		555944DF37AD639715FA7C64 /* Berry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74533448D018EC58EC9A1EF6 /* Berry.swift */; };
 		577CF5C52F2DD97B2F78E9CE /* TamaPokeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3213EB85753B0B5340211DF6 /* TamaPokeApp.swift */; };
 		5847783EFFAAC02F46FBFE7B /* PettingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73EE98728C23D4E61B4DD387 /* PettingView.swift */; };
 		58568B5EAFDEC9EC4F9A0DE0 /* PetState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0750AA8394F8B25A5EA284EC /* PetState.swift */; };
@@ -40,6 +42,7 @@
 		697690EF548D0A0D43575272 /* PairSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E60EC30DE71E6D0D80ACB07 /* PairSync.swift */; };
 		6AF3195F4973EB2BFC64EDBE /* Wardrobe.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC4D3010163DD81A8BCF79FB /* Wardrobe.swift */; };
 		6BCCBA850840D323DBAA14E9 /* Preferences.mm in Sources */ = {isa = PBXBuildFile; fileRef = 22DABC39FC5E9808292E775E /* Preferences.mm */; };
+		74036BB46FD90E43994DC800 /* Items in Resources */ = {isa = PBXBuildFile; fileRef = EF12E2C3FD0BC35E5C4DA05C /* Items */; };
 		75DE6FACD4C25491A297989E /* GameDex.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86EBCDEE40347E17B04179E5 /* GameDex.swift */; };
 		765426F4EE2C003FAC23215A /* SceneBackground.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6767AFE8C2E849F6876B8CEB /* SceneBackground.swift */; };
 		766C1066D34403B618310B91 /* BWStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2E819D93788A82F7A7ABB9A /* BWStyle.swift */; };
@@ -61,6 +64,7 @@
 		A5F5C3D3338E1A72D4EE2267 /* DressUpView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57313702AFAE03B0B7E6E73B /* DressUpView.swift */; };
 		A7B3F0FE2EF0D7560752FF3D /* Complication.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18354B0629D7C7D16B57B069 /* Complication.swift */; };
 		A860241F30164A25AD54DFF5 /* PettingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73EE98728C23D4E61B4DD387 /* PettingView.swift */; };
+		AC662C6B4BB27D4FBBC77E99 /* Items in Resources */ = {isa = PBXBuildFile; fileRef = EF12E2C3FD0BC35E5C4DA05C /* Items */; };
 		ACAEC6F0E740404AB6AF09C5 /* PMDSprite.swift in Sources */ = {isa = PBXBuildFile; fileRef = F33059DB60F5F82AE6688E27 /* PMDSprite.swift */; };
 		AF27271011F557A6EF7A46C5 /* TamaEngine.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 3C16BEFB12FC2E084E7ECADE /* TamaEngine.cpp */; };
 		B5F0CB05B67D53F94C4A5DD3 /* TamaEngine.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 3C16BEFB12FC2E084E7ECADE /* TamaEngine.cpp */; };
@@ -68,6 +72,7 @@
 		B85B11A662B18D438F79050B /* StatusView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDDC1D0838268FEE08294838 /* StatusView.swift */; };
 		B990672ED00F5B2FB6554139 /* pet.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4E18E404BEBED74E11321A0E /* pet.cpp */; };
 		BA343CB7BD94180D673F78C1 /* CareView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C0D45345107C573F85AA15E /* CareView.swift */; };
+		BFAE39C0DC3E3BFC6786BB76 /* Berry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74533448D018EC58EC9A1EF6 /* Berry.swift */; };
 		C10E3188ACA4421E41BB4222 /* DexView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80EE96F4D3CE36DB97813469 /* DexView.swift */; };
 		C194748F71CBAE588FFE19DA /* TeamView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB549BE376480FE76ABC8569 /* TeamView.swift */; };
 		C4243BA3E7E92D0F3A579A64 /* Wardrobe.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC4D3010163DD81A8BCF79FB /* Wardrobe.swift */; };
@@ -76,6 +81,7 @@
 		CDA09E65AB6CAD5FA4F18F1F /* StarterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5288EF4BB28CFA97A3D96F2 /* StarterView.swift */; };
 		D383D8D72D33BF99BC80A518 /* ParkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F41FB101D6A4295E08D33161 /* ParkView.swift */; };
 		D4E75030DF85E954A7BCC760 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC80318C18BDB419AFC5BC28 /* HomeView.swift */; };
+		D5798835C8770790F8EF3B76 /* FeedView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 987B07E9D71A04D335B77C79 /* FeedView.swift */; };
 		DC39D62BBFFBA5B728DEEDF7 /* TamaPokeWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 8410570235A7B38CBFC21090 /* TamaPokeWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		E0D07A9F728F3291DAFC85A3 /* Scenes in Resources */ = {isa = PBXBuildFile; fileRef = D7727756121BD751C99227E2 /* Scenes */; };
 		E0D974FC646E75540F4F703D /* TypeChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95CFF2590B8675D3C5F69FBC /* TypeChart.swift */; };
@@ -153,6 +159,7 @@
 		6767AFE8C2E849F6876B8CEB /* SceneBackground.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneBackground.swift; sourceTree = "<group>"; };
 		6BC1C911ABA34F1555BDABF9 /* PhoneTeam.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneTeam.swift; sourceTree = "<group>"; };
 		73EE98728C23D4E61B4DD387 /* PettingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PettingView.swift; sourceTree = "<group>"; };
+		74533448D018EC58EC9A1EF6 /* Berry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Berry.swift; sourceTree = "<group>"; };
 		7831F2141AB5A1AF16DE6E5E /* ComplicationBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComplicationBridge.swift; sourceTree = "<group>"; };
 		80EE96F4D3CE36DB97813469 /* DexView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DexView.swift; sourceTree = "<group>"; };
 		81440DF66752C4B47B774980 /* PetStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PetStage.swift; sourceTree = "<group>"; };
@@ -165,6 +172,7 @@
 		934F7AA4A9534DC113EA6427 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		94FA8FE3C0F03040B4C5BA36 /* SpriteStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpriteStore.swift; sourceTree = "<group>"; };
 		95CFF2590B8675D3C5F69FBC /* TypeChart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypeChart.swift; sourceTree = "<group>"; };
+		987B07E9D71A04D335B77C79 /* FeedView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedView.swift; sourceTree = "<group>"; };
 		9B1F72A4047F4E935327FAF9 /* AccessoryCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessoryCatalog.swift; sourceTree = "<group>"; };
 		A7BCF3F555AFA766C48DDBC5 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		A841FFE614764F22EC9B76B9 /* TamaPoke-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "TamaPoke-Bridging-Header.h"; sourceTree = "<group>"; };
@@ -183,13 +191,14 @@
 		DB549BE376480FE76ABC8569 /* TeamView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeamView.swift; sourceTree = "<group>"; };
 		E1D02A13AE0B91791118905C /* TamaEngine.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TamaEngine.h; sourceTree = "<group>"; };
 		EC4D3010163DD81A8BCF79FB /* Wardrobe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Wardrobe.swift; sourceTree = "<group>"; };
+		EF12E2C3FD0BC35E5C4DA05C /* Items */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Items; path = Resources/Items; sourceTree = SOURCE_ROOT; };
 		F33059DB60F5F82AE6688E27 /* PMDSprite.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PMDSprite.swift; sourceTree = "<group>"; };
 		F41FB101D6A4295E08D33161 /* ParkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParkView.swift; sourceTree = "<group>"; };
 		F6C5D8AAB2A685CDC97CE42E /* TamaPokeWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TamaPokeWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		F98D8169A1406D0673E0CEF0 /* Dex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Dex.swift; sourceTree = "<group>"; };
 		FB8488E0C35C7437CE49F78C /* CloseButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloseButton.swift; sourceTree = "<group>"; };
 		FDDC1D0838268FEE08294838 /* StatusView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusView.swift; sourceTree = "<group>"; };
-		"TEMP_C1FCD02B-9C72-4B4A-8FB8-F0868F673597" /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
+		"TEMP_58E27143-5F77-47F8-9B88-3A8FF8B9DB4E" /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -203,6 +212,7 @@
 				FB8488E0C35C7437CE49F78C /* CloseButton.swift */,
 				80EE96F4D3CE36DB97813469 /* DexView.swift */,
 				B47D8DB1E90B43AD754641D0 /* Dirt.swift */,
+				987B07E9D71A04D335B77C79 /* FeedView.swift */,
 				4B550D9A0F236FC5BEF56B7F /* FetchView.swift */,
 				BC80318C18BDB419AFC5BC28 /* HomeView.swift */,
 				F41FB101D6A4295E08D33161 /* ParkView.swift */,
@@ -253,6 +263,7 @@
 			isa = PBXGroup;
 			children = (
 				CA7BB22EB2EA7FD76BBC2A7C /* Assets.xcassets */,
+				EF12E2C3FD0BC35E5C4DA05C /* Items */,
 				D7727756121BD751C99227E2 /* Scenes */,
 				AA752EEF4607418C067B72CC /* Sprites */,
 			);
@@ -287,6 +298,7 @@
 			isa = PBXGroup;
 			children = (
 				9B1F72A4047F4E935327FAF9 /* AccessoryCatalog.swift */,
+				74533448D018EC58EC9A1EF6 /* Berry.swift */,
 				7831F2141AB5A1AF16DE6E5E /* ComplicationBridge.swift */,
 				F98D8169A1406D0673E0CEF0 /* Dex.swift */,
 				86EBCDEE40347E17B04179E5 /* GameDex.swift */,
@@ -344,10 +356,10 @@
 			path = shim;
 			sourceTree = "<group>";
 		};
-		"TEMP_EFC47DA6-18D4-482E-A391-5D7A9D3AFD6A" /* watch */ = {
+		"TEMP_C11E72C7-3B53-4BBF-A262-F449435088D4" /* watch */ = {
 			isa = PBXGroup;
 			children = (
-				"TEMP_C1FCD02B-9C72-4B4A-8FB8-F0868F673597" /* Config.xcconfig */,
+				"TEMP_58E27143-5F77-47F8-9B88-3A8FF8B9DB4E" /* Config.xcconfig */,
 			);
 			path = watch;
 			sourceTree = "<group>";
@@ -462,6 +474,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				36C8B4D12EACECF7518E0BB6 /* Assets.xcassets in Resources */,
+				74036BB46FD90E43994DC800 /* Items in Resources */,
 				E0D07A9F728F3291DAFC85A3 /* Scenes in Resources */,
 				1CE531BB7421F6E8738D982F /* Sprites in Resources */,
 			);
@@ -472,6 +485,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				52655671DB5116B7F7CB4A0F /* Assets.xcassets in Resources */,
+				AC662C6B4BB27D4FBBC77E99 /* Items in Resources */,
 				28289C74F638E8D9B8F81713 /* Scenes in Resources */,
 				4351C1BDE03D3A65BE6155FE /* Sprites in Resources */,
 			);
@@ -497,6 +511,7 @@
 				9528E11CA3947E043037F913 /* BWStyle.swift in Sources */,
 				F9129726ACBC6FC2A9A093E5 /* BathView.swift in Sources */,
 				F14D1F729E72CE15DF5D4529 /* BattleView.swift in Sources */,
+				555944DF37AD639715FA7C64 /* Berry.swift in Sources */,
 				021D33528A9428F5384AB2E0 /* CareView.swift in Sources */,
 				CC9E46B1AA0F20DCA0F70E76 /* CloseButton.swift in Sources */,
 				963912C4412A0C8A0E35511D /* ComplicationBridge.swift in Sources */,
@@ -504,6 +519,7 @@
 				1C27432419801CD938A0D064 /* DexView.swift in Sources */,
 				7D12D1968C8D3F556BC5E44D /* Dirt.swift in Sources */,
 				A5F5C3D3338E1A72D4EE2267 /* DressUpView.swift in Sources */,
+				3AE85F23970BA0B09B554279 /* FeedView.swift in Sources */,
 				2A9EF150EB41993A857AEF31 /* FetchView.swift in Sources */,
 				8DD36DBE2F266FFEE8622574 /* GameDex.swift in Sources */,
 				A1F819B1EB6405CEC802D1A8 /* GameStore.swift in Sources */,
@@ -540,6 +556,7 @@
 				766C1066D34403B618310B91 /* BWStyle.swift in Sources */,
 				7671CB02BE53C3455A05D141 /* BathView.swift in Sources */,
 				4A432F45506D54B200E8060A /* BattleView.swift in Sources */,
+				BFAE39C0DC3E3BFC6786BB76 /* Berry.swift in Sources */,
 				BA343CB7BD94180D673F78C1 /* CareView.swift in Sources */,
 				FC803A2808764C604793205B /* CloseButton.swift in Sources */,
 				07571D8B51FB4F883AE02429 /* Complication.swift in Sources */,
@@ -547,6 +564,7 @@
 				825BF1EE0AC190259B536DBA /* Dex.swift in Sources */,
 				C10E3188ACA4421E41BB4222 /* DexView.swift in Sources */,
 				CA0ACCBBA47B07247218C895 /* Dirt.swift in Sources */,
+				D5798835C8770790F8EF3B76 /* FeedView.swift in Sources */,
 				8CB843E7032D6CC0749B7CBE /* FetchView.swift in Sources */,
 				75DE6FACD4C25491A297989E /* GameDex.swift in Sources */,
 				5D421DC171F0C8D9AF5F9EB5 /* GameStore.swift in Sources */,
@@ -597,7 +615,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "$(TAMAPOKE_TEAM)";
-				GCC_PREPROCESSOR_DEFINITIONS = "$(inherited) TAMAPOKE_NATIONAL_DEX=1 DEBUG=1";
+				GCC_PREPROCESSOR_DEFINITIONS = "$(inherited) TAMAPOKE_NATIONAL_DEX=1 TP_BERRY_KINDS=5 DEBUG=1";
 				GENERATE_INFOPLIST_FILE = YES;
 				HEADER_SEARCH_PATHS = "$(SRCROOT)/Engine/shim";
 				INFOPLIST_FILE = Phone/Info.plist;
@@ -645,7 +663,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "$(TAMAPOKE_TEAM)";
-				GCC_PREPROCESSOR_DEFINITIONS = "$(inherited) TAMAPOKE_NATIONAL_DEX=1";
+				GCC_PREPROCESSOR_DEFINITIONS = "$(inherited) TAMAPOKE_NATIONAL_DEX=1 TP_BERRY_KINDS=5";
 				GENERATE_INFOPLIST_FILE = YES;
 				HEADER_SEARCH_PATHS = "$(SRCROOT)/Engine/shim";
 				INFOPLIST_FILE = Phone/Info.plist;
@@ -668,7 +686,7 @@
 		};
 		5A1BF23BC504BCF44DF53842 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_C1FCD02B-9C72-4B4A-8FB8-F0868F673597" /* Config.xcconfig */;
+			baseConfigurationReference = "TEMP_58E27143-5F77-47F8-9B88-3A8FF8B9DB4E" /* Config.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -725,7 +743,7 @@
 		};
 		94BA60575B90D321F0EBCE7D /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_C1FCD02B-9C72-4B4A-8FB8-F0868F673597" /* Config.xcconfig */;
+			baseConfigurationReference = "TEMP_58E27143-5F77-47F8-9B88-3A8FF8B9DB4E" /* Config.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -814,7 +832,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "$(TAMAPOKE_TEAM)";
-				GCC_PREPROCESSOR_DEFINITIONS = "$(inherited) TAMAPOKE_NATIONAL_DEX=1";
+				GCC_PREPROCESSOR_DEFINITIONS = "$(inherited) TAMAPOKE_NATIONAL_DEX=1 TP_BERRY_KINDS=5";
 				GENERATE_INFOPLIST_FILE = YES;
 				HEADER_SEARCH_PATHS = "$(SRCROOT)/Engine/shim";
 				INFOPLIST_FILE = Info.plist;
@@ -842,7 +860,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "$(TAMAPOKE_TEAM)";
-				GCC_PREPROCESSOR_DEFINITIONS = "$(inherited) TAMAPOKE_NATIONAL_DEX=1 DEBUG=1";
+				GCC_PREPROCESSOR_DEFINITIONS = "$(inherited) TAMAPOKE_NATIONAL_DEX=1 TP_BERRY_KINDS=5 DEBUG=1";
 				GENERATE_INFOPLIST_FILE = YES;
 				HEADER_SEARCH_PATHS = "$(SRCROOT)/Engine/shim";
 				INFOPLIST_FILE = Info.plist;

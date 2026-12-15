@@ -47,10 +47,9 @@ struct StatusView: View {
                             HStack {
                                 Text("Loves")
                                 Spacer()
-                                Circle().fill(Palette.berries[Int(s.favoriteBerry)])
-                                    .overlay(Circle().strokeBorder(BW.rim, lineWidth: 1))
-                                    .frame(width: 12, height: 12)
-                                Text(Palette.berryNames[Int(s.favoriteBerry)])
+                                let fav = Food.berry(min(Int(s.favoriteBerry), Berry.all.count - 1))
+                                ItemImage(food: fav).frame(width: BW.compact ? 20 : 28, height: BW.compact ? 20 : 28)
+                                Text(fav.name)
                             }
                             .font(.bw(BW.compact ? 12 : 15, .semibold))
                         }

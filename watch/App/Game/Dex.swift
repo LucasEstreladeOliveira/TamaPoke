@@ -64,8 +64,6 @@ enum Palette {
     static let bad = Color(hex: 0xE8503A)
     static let track = Color(hex: 0xD8D2BD).opacity(0.35)
     static let paper = Color(hex: 0xF2EFE1)
-    static let berries: [Color] = [Color(hex: 0xE8503A), Color(hex: 0x4F93C4), Color(hex: 0x58B868)]
-    static let berryNames = ["Red berry", "Blue berry", "Green berry"]
 
     static func bar(_ v: Int) -> Color { v >= 50 ? ok : (v >= 25 ? warn : bad) }
 }

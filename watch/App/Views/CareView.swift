@@ -1,14 +1,13 @@
 import SwiftUI
 
-/// The board's care buttons: berries, candy, play (fetch, FetchView), training (a wild
+/// The board's care buttons: food (berries and candy, FeedView), play (fetch, FetchView), training (a wild
 /// battle, BattleView), the bath (scrubbing, BathView), the light and petting (PettingView).
 struct CareView: View {
     @EnvironmentObject var game: GameStore
     @Binding var tab: AppTab
-    @State private var showFood = false
     @State private var game_: MiniGame?
 
-    enum MiniGame: Identifiable { case ball, bag, pet, bath; var id: Self { self } }
+    enum MiniGame: Identifiable { case food, ball, bag, pet, bath; var id: Self { self } }
 
     #if os(iOS)
     private static let columns = 3
@@ -23,7 +22,7 @@ struct CareView: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: BW.compact ? 6 : 10), count: Self.columns),
                       spacing: BW.compact ? 6 : 10) {
                 CareButton(title: "Food", note: "Berries, candy", icon: "fork.knife", tint: Palette.bad, enabled: awake) {
-                    showFood = true
+                    game_ = .food
                 }
                 CareButton(title: "Play", note: "Fetch", icon: "circle.circle.fill", tint: BW.blue,
                            enabled: awake && s.energy >= 10) { game_ = .ball }
@@ -55,10 +54,10 @@ struct CareView: View {
         .background(BWBackground())
         #endif
         .bwTitle("Care")
-        .sheet(isPresented: $showFood) { FoodPicker { tab = .home } }
         .fullScreenCover(item: $game_) { g in
             Group {
                 switch g {
+                case .food: FeedView()
                 case .ball: FetchView()
                 case .bag: BattleView()
                 case .pet: PettingView()
@@ -96,65 +95,6 @@ private struct CareButton: View {
         .buttonStyle(BWButtonStyle())
         .opacity(enabled ? 1 : 0.5)
         .accessibilityHint(enabled ? "" : "Not now")
-    }
-}
-
-/// Three berries (each species secretly loves one) and candy (fattening).
-struct FoodPicker: View {
-    @EnvironmentObject var game: GameStore
-    @Environment(\.dismiss) private var dismiss
-    let done: () -> Void
-
-    var body: some View {
-        let s = game.state
-        ScrollView {
-            VStack(spacing: BW.compact ? 6 : 10) {
-                BWBand(title: "Food", icon: "fork.knife")
-                ForEach(0..<3, id: \.self) { i in
-                    Button {
-                        game.feedBerry(i)
-                        dismiss()
-                        done()
-                    } label: {
-                        row {
-                            Circle().fill(Palette.berries[i]).overlay(Circle().strokeBorder(BW.rim, lineWidth: 1.5))
-                                .frame(width: BW.compact ? 16 : 22, height: BW.compact ? 16 : 22)
-                            Text(Palette.berryNames[i])
-                            Spacer()
-                            if s.berryKnown && Int(s.favoriteBerry) == i {
-                                Image(systemName: "heart.fill").foregroundStyle(BW.pink).shadow(radius: 0)
-                            }
-                        }
-                    }
-                    .buttonStyle(BWButtonStyle())
-                }
-                Button {
-                    game.feedCandy()
-                    dismiss()
-                    done()
-                } label: {
-                    row {
-                        Text("🍬")
-                        Text("Candy")
-                        Spacer()
-                        Text("+joy +weight").font(.bw(BW.compact ? 10 : 12, .medium)).foregroundStyle(BW.faint).shadow(radius: 0)
-                    }
-                }
-                .buttonStyle(BWButtonStyle())
-            }
-            .padding(BW.compact ? 2 : 16)
-        }
-        .background(BWBackground())
-        .bwTitle("Food")
-    }
-}
-
-extension FoodPicker {
-    private func row<C: View>(@ViewBuilder _ c: () -> C) -> some View {
-        HStack(spacing: 8) { c() }
-            .font(.bw(BW.compact ? 14 : 17))
-            .padding(.horizontal, BW.compact ? 10 : 14)
-            .frame(maxWidth: .infinity, minHeight: BW.compact ? 40 : 52)
     }
 }
 

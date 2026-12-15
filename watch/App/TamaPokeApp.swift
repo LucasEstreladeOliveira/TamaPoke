@@ -51,6 +51,8 @@ struct RootView: View {
             PettingView()  // screenshots and UI tests of petting
         } else if ProcessInfo.processInfo.arguments.contains("-park") {
             ParkView()  // screenshots of the park
+        } else if ProcessInfo.processInfo.arguments.contains("-feed") {
+            FeedView()  // screenshots of feeding
         } else if ProcessInfo.processInfo.arguments.contains("-bath") {
             BathView()  // screenshots and UI tests of the bath
         } else if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-dexdetail"),

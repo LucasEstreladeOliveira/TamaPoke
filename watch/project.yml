@@ -38,6 +38,9 @@ targets:
       - path: Resources/Scenes
         type: folder
         buildPhase: resources
+      - path: Resources/Items
+        type: folder
+        buildPhase: resources
       - path: Resources/Assets.xcassets
     info:
       path: Info.plist
@@ -79,10 +82,10 @@ targets:
         SWIFT_OBJC_BRIDGING_HEADER: Engine/TamaPoke-Bridging-Header.h
         HEADER_SEARCH_PATHS: $(SRCROOT)/Engine/shim
         USER_HEADER_SEARCH_PATHS: $(SRCROOT)/Engine $(SRCROOT)/..
-        GCC_PREPROCESSOR_DEFINITIONS: $(inherited) TAMAPOKE_NATIONAL_DEX=1
+        GCC_PREPROCESSOR_DEFINITIONS: $(inherited) TAMAPOKE_NATIONAL_DEX=1 TP_BERRY_KINDS=5
       configs:
         Debug:
-          GCC_PREPROCESSOR_DEFINITIONS: $(inherited) TAMAPOKE_NATIONAL_DEX=1 DEBUG=1
+          GCC_PREPROCESSOR_DEFINITIONS: $(inherited) TAMAPOKE_NATIONAL_DEX=1 TP_BERRY_KINDS=5 DEBUG=1
 
   # the iPhone app: the same game (App/ and the engine) with room to spare, the
   # dressing room, and the watch app inside it. The two keep one game between
@@ -108,6 +111,9 @@ targets:
         type: folder
         buildPhase: resources
       - path: Resources/Scenes
+        type: folder
+        buildPhase: resources
+      - path: Resources/Items
         type: folder
         buildPhase: resources
     info:
@@ -140,10 +146,10 @@ targets:
         SWIFT_OBJC_BRIDGING_HEADER: Engine/TamaPoke-Bridging-Header.h
         HEADER_SEARCH_PATHS: $(SRCROOT)/Engine/shim
         USER_HEADER_SEARCH_PATHS: $(SRCROOT)/Engine $(SRCROOT)/..
-        GCC_PREPROCESSOR_DEFINITIONS: $(inherited) TAMAPOKE_NATIONAL_DEX=1
+        GCC_PREPROCESSOR_DEFINITIONS: $(inherited) TAMAPOKE_NATIONAL_DEX=1 TP_BERRY_KINDS=5
       configs:
         Debug:
-          GCC_PREPROCESSOR_DEFINITIONS: $(inherited) TAMAPOKE_NATIONAL_DEX=1 DEBUG=1
+          GCC_PREPROCESSOR_DEFINITIONS: $(inherited) TAMAPOKE_NATIONAL_DEX=1 TP_BERRY_KINDS=5 DEBUG=1
 
   # the watch-face complication (WidgetKit): shows the selected pet, awake or asleep
   TamaPokeWidget:

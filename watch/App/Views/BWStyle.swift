@@ -207,7 +207,7 @@ struct BWBar: View {
                         Rectangle().fill(color == nil ? shine : .white.opacity(0.45)).frame(height: height * 0.35)
                         Rectangle().fill(fill)
                     }
-                    .background(fill)
+                    .background { Rectangle().fill(fill) }   // a Color would spill into the safe area
                     .frame(width: g.size.width * f)
                 }
             }

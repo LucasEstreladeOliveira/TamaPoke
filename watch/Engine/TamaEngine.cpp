@@ -371,7 +371,7 @@ static void fillState(const Pet &p, TPState *s) {
   s->showMilestone = p.showMilestone();
   s->milestone = gPlayer.lastMilestone;
   s->berryKnown = p.berryKnown;
-  s->favoriteBerry = p.isEgg() ? 0 : (uint8_t)(p.speciesId % 3);
+  s->favoriteBerry = p.isEgg() ? 0 : (uint8_t)(p.speciesId % TP_BERRY_KINDS);
   s->gameHi = gPlayer.gameHi;
   s->strHi = gPlayer.strHi;
   s->registered = playerRegistered();  // the shared Pokedex, not this pet's copy
@@ -393,7 +393,7 @@ void tp_get_slot_state(int slot, TPState *s) {
 // care and decisions act on the pet on screen
 #define ACTIVE(body) withPet(gActiveSlot, [&](Pet &p) { body; })
 
-void tp_feed_berry(uint8_t color) { ACTIVE(p.feedBerry(color)); }
+void tp_feed_berry(uint8_t color) { if (color < TP_BERRY_KINDS) ACTIVE(p.feedBerry(color)); }
 void tp_feed_candy(void) { ACTIVE(p.feedCandy()); }
 void tp_play_result(uint16_t score) { ACTIVE(p.playResult(score)); }
 uint8_t tp_train_strength(uint16_t hits) { return withPet(gActiveSlot, [&](Pet &p) { return p.trainStrength(hits); }); }

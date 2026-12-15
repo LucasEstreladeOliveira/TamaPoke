@@ -7,6 +7,10 @@
 // 1 tick = 1 minuto de juego. Baja este valor para probar mas rapido
 // (p. ej. 5000UL = las estadisticas caen 12x mas rapido).
 #define PET_TICK_MS 60000UL
+// Cuantas bayas hay: 3 en las placas (roja, azul, verde); la app del reloj usa 5.
+#ifndef TP_BERRY_KINDS
+#define TP_BERRY_KINDS 3
+#endif
 // Minutos de juego por nivel. Con 60, CHARMANDER evoluciona a las ~16 h
 // de juego con cuidado perfecto. Baja a 1 para ver evoluciones al momento.
 #define MINUTES_PER_LEVEL 60
@@ -92,10 +96,10 @@ public:
 
   // Acciones (botones tactiles)
   void feed();              // baya roja (compatibilidad)
-  void feedBerry(uint8_t color);  // 0 roja, 1 azul, 2 verde
+  void feedBerry(uint8_t color);  // 0 roja, 1 azul, 2 verde (la app del reloj: 5 bayas)
   void feedCandy();
   bool lovesBerry(uint8_t color) const {
-    return !isEgg() && (speciesId % 3) == color;  // gusto oculto por especie
+    return !isEgg() && (speciesId % TP_BERRY_KINDS) == color;  // gusto oculto por especie
   }
   void playResult(uint16_t fullScore);  // recompensa del minijuego (entrena VEL)
   uint8_t trainStrength(uint16_t hits);  // saco de entrenamiento (entrena FUE)
