@@ -61,7 +61,7 @@ typedef struct {
     int kind, action, sel, nopt;
     char title[80], body[240];
     const char *opts[5];
-    char arg[64];
+    char arg[128];
     int iarg;
 } Modal;
 
@@ -749,7 +749,7 @@ static int moving_count(void)
 
 static void act_on_selection(void)
 {
-    char title[80], body[240], arg[64];
+    char title[80], body[240], arg[128];
     if (tab == TAB_PARTY || tab == TAB_BOXES) {
         const Mon *m = selected_mon();
         if (!m)
@@ -817,7 +817,7 @@ static void deposit_all(void)
 {
     if (!st->nin)
         return;
-    char title[80], arg[64];
+    char title[80], arg[128];
     snprintf(title, sizeof(title), "Put all %d in your boxes?", st->nin);
     snprintf(arg, sizeof(arg), "kind=deposit&all=1&box=%d", box);
     confirm(A_DEPOSIT_ALL, title, "They go in the first free slots, starting with the box you last looked at.",

@@ -38,7 +38,7 @@ typedef struct {
 } WatchMon;
 
 typedef struct {
-    char id[40];
+    char id[64];   // the watch's ids are "watch-" or "catch-" + a UUID (42 chars)
     char name[24], species_name[24];
     short species, level;
     uint8_t shiny, from_save, reserved;
