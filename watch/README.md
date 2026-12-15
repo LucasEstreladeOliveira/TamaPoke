@@ -47,7 +47,11 @@ Swipe up and down (or turn the Digital Crown) between five pages:
   Pokémon with a Pokémon Boundless Black 2 save. **Sync with PC** on the team card brings in the
   ones you sent from the page, and **Status → Send to PC** sends one back.
 - **Care**: berries (each species secretly loves one), candy, the ball game (trains
-  SPEED), the training bag (trains STRENGTH), bath, sleep.
+  SPEED), training, bath, sleep.
+- **Training** is a wild battle (trains STRENGTH): a random Pokémon appears, mostly
+  from your Pokémon's habitat. Tap to tackle, tap ⚡ when the charge is full for a
+  special attack, and swipe to dodge when the opponent flashes "!". Stats decide the
+  damage, so training makes battles easier; winning trains more.
 - **Status**: needs, battle stats, bond, streak, medals, nickname, sprite downloads.
 - **Pokédex**: all 964, by generation. Raised species show their sprite; tap one
   for its animation, base stats and evolutions.

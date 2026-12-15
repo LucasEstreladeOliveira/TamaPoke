@@ -131,7 +131,17 @@ actor SpriteStore {
         return try decode(folder: folder)
     }
 
-    static func decode(folder: URL) throws -> SpriteSet {
+    /// A battle's sprites: idle, attack and hurt seen from one direction (sheet
+    /// row: 3 up-right, your Pokémon from behind; 7 down-left, the opponent).
+    /// Not kept in memory here: the battle holds them while it lasts.
+    func facing(dex: Int, shiny: Bool, row: Int) async throws -> SpriteSet {
+        let key = Self.key(dex: dex, shiny: shiny)
+        let folder: URL
+        if let f = Self.localFolder(key) { folder = f } else { folder = try await Self.download(key, session: session) }
+        return try Self.decode(folder: folder, row: row)
+    }
+
+    static func decode(folder: URL, row: Int? = nil) throws -> SpriteSet {
         let xml = try Data(contentsOf: folder.appendingPathComponent("AnimData.xml"))
         let anim = try AnimData(xml: xml)
         var sheets: [String: Data] = [:]
@@ -141,7 +151,7 @@ actor SpriteStore {
                 sheets[sheet] = d
             }
         }
-        return try PMDDecoder.decode(animData: xml, sheets: sheets)
+        return try PMDDecoder.decode(animData: xml, sheets: sheets, row: row)
     }
 
     private static func remoteFolder(_ key: Key) -> URL {

@@ -14,6 +14,7 @@
 		28289C74F638E8D9B8F81713 /* Scenes in Resources */ = {isa = PBXBuildFile; fileRef = D7727756121BD751C99227E2 /* Scenes */; };
 		3CA4467450AA69CC0185382B /* TamaPokeWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = F6C5D8AAB2A685CDC97CE42E /* TamaPokeWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		4351C1BDE03D3A65BE6155FE /* Sprites in Resources */ = {isa = PBXBuildFile; fileRef = AA752EEF4607418C067B72CC /* Sprites */; };
+		4A432F45506D54B200E8060A /* BattleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 363C01514E26BBB7DF814958 /* BattleView.swift */; };
 		5092CCC1B1C81BB730B8981C /* PetStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81440DF66752C4B47B774980 /* PetStage.swift */; };
 		52655671DB5116B7F7CB4A0F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CA7BB22EB2EA7FD76BBC2A7C /* Assets.xcassets */; };
 		58568B5EAFDEC9EC4F9A0DE0 /* PetState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0750AA8394F8B25A5EA284EC /* PetState.swift */; };
@@ -71,6 +72,7 @@
 		3213EB85753B0B5340211DF6 /* TamaPokeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TamaPokeApp.swift; sourceTree = "<group>"; };
 		32B85F5D2CB592D7BA8A8F3B /* GameStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameStore.swift; sourceTree = "<group>"; };
 		32CBC90F0EFD2011AC951F77 /* Preferences.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Preferences.h; sourceTree = "<group>"; };
+		363C01514E26BBB7DF814958 /* BattleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BattleView.swift; sourceTree = "<group>"; };
 		3C16BEFB12FC2E084E7ECADE /* TamaEngine.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = TamaEngine.cpp; sourceTree = "<group>"; };
 		3C98F7AF3645D486C0CA9658 /* dexsel.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = dexsel.h; path = ../../dexsel.h; sourceTree = "<group>"; };
 		3DC6BFF0D5B75E824558257C /* Link.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Link.swift; sourceTree = "<group>"; };
@@ -99,13 +101,14 @@
 		F6C5D8AAB2A685CDC97CE42E /* TamaPokeWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TamaPokeWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		F98D8169A1406D0673E0CEF0 /* Dex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Dex.swift; sourceTree = "<group>"; };
 		FDDC1D0838268FEE08294838 /* StatusView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusView.swift; sourceTree = "<group>"; };
-		"TEMP_94057606-E750-4A97-A311-FF48CEBB4D61" /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
+		"TEMP_5D58EB39-9026-40F5-8B20-E55E006FD384" /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
 		1C64D1746C5A3F5D8104B9FC /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				363C01514E26BBB7DF814958 /* BattleView.swift */,
 				8C0D45345107C573F85AA15E /* CareView.swift */,
 				80EE96F4D3CE36DB97813469 /* DexView.swift */,
 				BC80318C18BDB419AFC5BC28 /* HomeView.swift */,
@@ -227,10 +230,10 @@
 			path = shim;
 			sourceTree = "<group>";
 		};
-		"TEMP_3C23CEB9-ED39-4A37-B147-AE2A355608E0" /* watch */ = {
+		"TEMP_A97569BC-ED86-452C-A514-300A7F6445EA" /* watch */ = {
 			isa = PBXGroup;
 			children = (
-				"TEMP_94057606-E750-4A97-A311-FF48CEBB4D61" /* Config.xcconfig */,
+				"TEMP_5D58EB39-9026-40F5-8B20-E55E006FD384" /* Config.xcconfig */,
 			);
 			path = watch;
 			sourceTree = "<group>";
@@ -341,6 +344,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				4A432F45506D54B200E8060A /* BattleView.swift in Sources */,
 				BA343CB7BD94180D673F78C1 /* CareView.swift in Sources */,
 				07571D8B51FB4F883AE02429 /* Complication.swift in Sources */,
 				78E442C5556E0E2C2EDD891B /* ComplicationBridge.swift in Sources */,
@@ -397,7 +401,7 @@
 		};
 		5A1BF23BC504BCF44DF53842 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_94057606-E750-4A97-A311-FF48CEBB4D61" /* Config.xcconfig */;
+			baseConfigurationReference = "TEMP_5D58EB39-9026-40F5-8B20-E55E006FD384" /* Config.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -454,7 +458,7 @@
 		};
 		94BA60575B90D321F0EBCE7D /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_94057606-E750-4A97-A311-FF48CEBB4D61" /* Config.xcconfig */;
+			baseConfigurationReference = "TEMP_5D58EB39-9026-40F5-8B20-E55E006FD384" /* Config.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;

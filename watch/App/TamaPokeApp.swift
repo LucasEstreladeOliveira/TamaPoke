@@ -38,6 +38,8 @@ struct RootView: View {
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-widgets") {
             ComplicationGallery()  // screenshots of the complication
+        } else if ProcessInfo.processInfo.arguments.contains("-battle") {
+            BattleView()  // screenshots of the battle
         } else {
             pages
         }

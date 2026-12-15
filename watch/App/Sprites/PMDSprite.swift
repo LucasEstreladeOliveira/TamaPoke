@@ -142,18 +142,19 @@ enum PMDDecoder {
     static func seconds(_ frames: Int) -> Double { max(0.07, Double(frames) / 60.0 * 1.4) }
 
     /// Build a sprite set from AnimData.xml and the sheets that exist (`sheet` -> PNG data).
-    static func decode(animData: Data, sheets: [String: Data]) throws -> SpriteSet {
+    /// With `row`, only idle, attack and hurt, seen from that direction (a battle).
+    static func decode(animData: Data, sheets: [String: Data], row: Int? = nil) throws -> SpriteSet {
         let data = try AnimData(xml: animData)
         var out: [PetAction: SpriteAnimation] = [:]
         var images: [String: CGImage] = [:]
-        for action in PetAction.allCases {
+        for action in row == nil ? PetAction.allCases : [.idle, .attack, .hurt] {
             guard let anim = data.anims[action.animName] else { continue }
             let sheetName = anim.sheet
             if images[sheetName] == nil, let png = sheets[sheetName] {
                 images[sheetName] = cgImage(png)
             }
             guard let sheet = images[sheetName] else { continue }
-            if let a = slice(sheet: sheet, anim: anim, row: action.row) { out[action] = a }
+            if let a = slice(sheet: sheet, anim: anim, row: row ?? action.row) { out[action] = a }
         }
         guard out[.idle] != nil else { throw SpriteError.noIdle }
         return SpriteSet(animations: out)

@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The board's care buttons: berries, candy, the ball game, the training bag,
-/// the bath and the light.
+/// The board's care buttons: berries, candy, the ball game, training (a wild
+/// battle, BattleView), the bath and the light.
 struct CareView: View {
     @EnvironmentObject var game: GameStore
     @Binding var tab: RootView.Tab
@@ -46,7 +46,7 @@ struct CareView: View {
         .fullScreenCover(item: $game_) { g in
             switch g {
             case .ball: BallGame()
-            case .bag: BagGame()
+            case .bag: BattleView()
             }
         }
     }
@@ -194,90 +194,6 @@ private struct Ball: View {
             Circle().fill(.white).frame(width: 11, height: 11).overlay(Circle().stroke(Color(hex: 0x2A2A36), lineWidth: 2))
             Circle().stroke(Color(hex: 0x2A2A36), lineWidth: 2)
         }
-    }
-}
-
-/// Training bag: hit it as many times as you can in 10 s. Trains STRENGTH
-/// (Pet::trainStrength: ~4 hits = 1 point, at most +18 a session).
-struct BagGame: View {
-    @EnvironmentObject var game: GameStore
-    @EnvironmentObject var sprites: SpriteLibrary
-    @Environment(\.dismiss) private var dismiss
-    @State private var hits = 0
-    @State private var start: Date?
-    @State private var swing = 0.0
-    @State private var gain: Int?
-
-    private let length = 10.0
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: gain != nil)) { tl in
-            let left = start.map { length - tl.date.timeIntervalSince($0) } ?? length
-            ZStack {
-                if let gain {
-                    ResultCard(title: "\(hits) hits", detail: gain > 0 ? "STRENGTH +\(gain)" : "STRENGTH is maxed out") { dismiss() }
-                } else {
-                    VStack(spacing: 4) {
-                        HStack {
-                            Text("\(hits)").font(.title3.bold())
-                            Spacer()
-                            Text(start == nil ? "Tap to start" : "\(max(0, Int(left.rounded(.up))))s")
-                                .font(.footnote).foregroundStyle(.secondary)
-                        }
-                        HStack(alignment: .bottom) {
-                            attacker(t: tl.date.timeIntervalSinceReferenceDate)
-                            Spacer()
-                            bag
-                        }
-                        .frame(maxHeight: .infinity)
-                    }
-                    .padding(.horizontal, 8)
-                    .contentShape(Rectangle())
-                    .onTapGesture { hit() }
-                }
-            }
-            .onChange(of: left <= 0) { _, over in if over { finish() } }
-        }
-    }
-
-    private var bag: some View {
-        VStack(spacing: 0) {
-            Rectangle().fill(.gray).frame(width: 2, height: 16)
-            RoundedRectangle(cornerRadius: 12)
-                .fill(Color(hex: 0xA5552D))
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color(hex: 0x5A2E18), lineWidth: 2))
-                .frame(width: 40, height: 78)
-        }
-        .rotationEffect(.degrees(swing), anchor: .top)
-        .animation(.spring(response: 0.25, dampingFraction: 0.35), value: swing)
-        .padding(.trailing, 14)
-    }
-
-    @ViewBuilder
-    private func attacker(t: Double) -> some View {
-        let s = game.state
-        if let set = sprites.sprite(Int(s.species), shiny: s.shiny), let idle = set.animation(.idle) {
-            let anim = set.animation(swing != 0 ? .attack : .idle) ?? idle
-            let k = min(2.5, PetStage.scale(for: idle, stageHeight: 150))
-            Image(decorative: anim.frame(at: t), scale: 1)
-                .resizable().interpolation(.none)
-                .frame(width: anim.size.width * k, height: anim.size.height * k)
-                .scaleEffect(x: -1)  // the sheet's down-facing row, turned toward the bag
-                .frame(width: 70, height: 90, alignment: .bottom)
-        }
-    }
-
-    private func hit() {
-        if start == nil { start = Date() }
-        hits += 1
-        swing = swing > 0 ? -14 : 14
-        Haptics.play(2)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { swing = 0 }
-    }
-
-    private func finish() {
-        guard gain == nil, start != nil else { return }
-        gain = game.trainStrength(hits)
     }
 }
 
