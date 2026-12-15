@@ -46,8 +46,11 @@ Swipe up and down (or turn the Digital Crown) between five pages:
 - **PC** (with [TamaPoke Link](../link/README.md) on your Mac): trade
   Pokémon with a Pokémon Boundless Black 2 save. **Sync with PC** on the team card brings in the
   ones you sent from the page, and **Status → Send to PC** sends one back.
-- **Care**: berries (each species secretly loves one), candy, the ball game (trains
-  SPEED), training, bath, sleep.
+- **Care**: berries (each species secretly loves one), candy, play, training, bath, sleep.
+- **Play** is fetch (trains SPEED): flick up to throw the ball, harder to throw
+  farther, sideways to aim. Your Pokémon runs after it; if it gets there before
+  the ball lands it catches it, worth up to 5 points the farther the throw, else
+  it fetches it after the bounce for 1. Faster Pokémon catch longer throws. 5 throws.
 - **Training** is a wild battle (trains STRENGTH): a random Pokémon appears, mostly
   from your Pokémon's habitat. Tap to tackle, tap ⚡ when the charge is full for a
   special attack, and swipe to dodge when the opponent flashes "!". Stats decide the

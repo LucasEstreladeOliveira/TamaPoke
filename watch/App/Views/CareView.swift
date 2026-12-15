@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The board's care buttons: berries, candy, the ball game, training (a wild
+/// The board's care buttons: berries, candy, play (fetch, FetchView), training (a wild
 /// battle, BattleView), the bath and the light.
 struct CareView: View {
     @EnvironmentObject var game: GameStore
@@ -45,7 +45,7 @@ struct CareView: View {
         .sheet(isPresented: $showFood) { FoodPicker { tab = .home } }
         .fullScreenCover(item: $game_) { g in
             switch g {
-            case .ball: BallGame()
+            case .ball: FetchView()
             case .bag: BattleView()
             }
         }
@@ -121,71 +121,8 @@ struct FoodPicker: View {
 
 // MARK: - minigames
 
-/// Ball game: tap the ball before it vanishes; it gets quicker. Trains SPEED
-/// (Pet::playResult, the board's minigame reward).
-struct BallGame: View {
-    @EnvironmentObject var game: GameStore
-    @Environment(\.dismiss) private var dismiss
-    @State private var score = 0
-    @State private var start = Date()
-    @State private var ballAt = CGPoint(x: 0.5, y: 0.5)
-    @State private var ballSince = Date()
-    @State private var finished = false
-
-    private let length = 20.0
-    private var life: Double { max(0.55, 1.4 - Double(score) * 0.05) }
-
-    var body: some View {
-        GeometryReader { geo in
-            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: finished)) { tl in
-                let now = tl.date
-                let left = length - now.timeIntervalSince(start)
-                let age = now.timeIntervalSince(ballSince)
-                ZStack {
-                    Color(rgb565: 0x10C5).opacity(0.6).ignoresSafeArea()
-                    if finished {
-                        ResultCard(title: "Score \(score)", detail: "SPEED trained · best \(max(Int(game.state.gameHi), score))") { dismiss() }
-                    } else {
-                        VStack {
-                            HStack {
-                                Text("\(score)").font(.title3.bold())
-                                Spacer()
-                                Text("\(max(0, Int(left.rounded(.up))))s").foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                        }
-                        .padding(.horizontal, 8)
-                        Ball()
-                            .frame(width: 38, height: 38)
-                            .scaleEffect(max(0.35, 1 - age / life * 0.65))
-                            .position(x: ballAt.x * geo.size.width, y: ballAt.y * geo.size.height)
-                            .onTapGesture {
-                                score += 1
-                                Haptics.play(2)
-                                respawn()
-                            }
-                    }
-                }
-                .onChange(of: left <= 0) { _, over in if over { finish() } }
-                .onChange(of: age > life) { _, missed in if missed && !finished { respawn() } }
-            }
-        }
-        .onAppear { start = Date(); respawn() }
-    }
-
-    private func respawn() {
-        ballAt = CGPoint(x: .random(in: 0.18...0.82), y: .random(in: 0.3...0.82))
-        ballSince = Date()
-    }
-
-    private func finish() {
-        guard !finished else { return }
-        finished = true
-        game.playResult(score)
-    }
-}
-
-private struct Ball: View {
+/// A Poké Ball, drawn (the fetch game's ball).
+struct Ball: View {
     var body: some View {
         ZStack {
             Circle().fill(.white)
@@ -194,19 +131,5 @@ private struct Ball: View {
             Circle().fill(.white).frame(width: 11, height: 11).overlay(Circle().stroke(Color(hex: 0x2A2A36), lineWidth: 2))
             Circle().stroke(Color(hex: 0x2A2A36), lineWidth: 2)
         }
-    }
-}
-
-private struct ResultCard: View {
-    let title: String
-    let detail: String
-    let done: () -> Void
-    var body: some View {
-        VStack(spacing: 8) {
-            Text(title).font(.title2.bold())
-            Text(detail).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
-            Button("Done", action: done)
-        }
-        .padding()
     }
 }

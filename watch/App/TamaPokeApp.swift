@@ -40,6 +40,8 @@ struct RootView: View {
             ComplicationGallery()  // screenshots of the complication
         } else if ProcessInfo.processInfo.arguments.contains("-battle") {
             BattleView()  // screenshots of the battle
+        } else if ProcessInfo.processInfo.arguments.contains("-fetch") {
+            FetchView()  // screenshots of the fetch game
         } else {
             pages
         }

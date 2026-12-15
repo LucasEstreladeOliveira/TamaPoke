@@ -141,6 +141,26 @@ actor SpriteStore {
         return try Self.decode(folder: folder, row: row)
     }
 
+    /// Animations seen from all 8 directions (index = sheet row: 0 down, 1 down-right,
+    /// 2 right, 3 up-right, 4 up, 5 up-left, 6 left, 7 down-left), for the fetch game.
+    /// Each sheet is decoded once; single-row sheets repeat their one row.
+    func allDirections(dex: Int, shiny: Bool, actions: [PetAction]) async throws -> [PetAction: [SpriteAnimation]] {
+        let key = Self.key(dex: dex, shiny: shiny)
+        let folder: URL
+        if let f = Self.localFolder(key) { folder = f } else { folder = try await Self.download(key, session: session) }
+        let data = try AnimData(xml: Data(contentsOf: folder.appendingPathComponent("AnimData.xml")))
+        var out: [PetAction: [SpriteAnimation]] = [:]
+        for action in actions {
+            guard let anim = data.anims[action.animName],
+                  let png = try? Data(contentsOf: folder.appendingPathComponent("\(anim.sheet)-Anim.png")),
+                  let sheet = PMDDecoder.cgImage(png) else { continue }
+            let rows = (0..<8).compactMap { PMDDecoder.slice(sheet: sheet, anim: anim, row: $0) }
+            if rows.count == 8 { out[action] = rows }
+        }
+        guard out[.idle] != nil else { throw SpriteError.noIdle }
+        return out
+    }
+
     static func decode(folder: URL, row: Int? = nil) throws -> SpriteSet {
         let xml = try Data(contentsOf: folder.appendingPathComponent("AnimData.xml"))
         let anim = try AnimData(xml: xml)
