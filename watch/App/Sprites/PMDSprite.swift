@@ -49,10 +49,15 @@ struct SpriteAnimation: Sendable {
     let footRow: Int         // lowest opaque row (+1) across frames, to stand on the ground
     let topRow: Int          // highest opaque row across frames
     var bodyWidth = 0        // opaque columns across frames (0: not measured)
-    /// Where the head and the feet are in each frame, in sprite pixels from the
-    /// frame's centre (PMDDecoder.track): what's worn moves with them.
+    /// Per frame, in sprite pixels from the frame's centre, for what's worn to move
+    /// with the Pokémon (OutfitMotion): its head (the face) and body, from the
+    /// sprite's offsets sheet (or PMDDecoder.track without one); its two hands
+    /// (only from offsets); and the top of the body in each column (`Int16.max`
+    /// where the column is empty), for a hat to rest on.
     var heads: [CGPoint] = []
-    var bases: [CGPoint] = []
+    var centres: [CGPoint] = []
+    var hands: [[CGPoint]] = []
+    var tops: [[Int16]] = []
 
     var cycle: Double { durations.reduce(0, +) }
 
@@ -68,11 +73,13 @@ struct SpriteAnimation: Sendable {
         return frames.count - 1
     }
 
-    /// The head and the feet in the frame shown at `t`.
-    func body(at t: Double) -> (head: CGPoint, base: CGPoint)? {
-        let i = index(at: t)
-        guard heads.indices.contains(i), bases.indices.contains(i) else { return nil }
-        return (heads[i], bases[i])
+    /// The top of the body in the columns `from...to` (centre-relative) of frame `i`.
+    func top(frame i: Int, from: Int, to: Int) -> Int? {
+        guard tops.indices.contains(i) else { return nil }
+        let w = Int(size.width), col = tops[i]
+        var best = Int16.max
+        for x in max(0, from + w / 2)...max(0, min(w - 1, to + w / 2)) where x < col.count { best = min(best, col[x]) }
+        return best == .max ? nil : Int(best)
     }
 }
 
@@ -157,7 +164,8 @@ enum PMDDecoder {
 
     /// Build a sprite set from AnimData.xml and the sheets that exist (`sheet` -> PNG data).
     /// With `row`, only idle, attack and hurt, seen from that direction (a battle).
-    static func decode(animData: Data, sheets: [String: Data], row: Int? = nil) throws -> SpriteSet {
+    static func decode(animData: Data, sheets: [String: Data], offsets: [String: Data] = [:],
+                       row: Int? = nil) throws -> SpriteSet {
         let data = try AnimData(xml: animData)
         var out: [PetAction: SpriteAnimation] = [:]
         var images: [String: CGImage] = [:]
@@ -168,17 +176,79 @@ enum PMDDecoder {
                 images[sheetName] = cgImage(png)
             }
             guard let sheet = images[sheetName] else { continue }
-            if let a = slice(sheet: sheet, anim: anim, row: row ?? action.row) { out[action] = a }
+            guard var a = slice(sheet: sheet, anim: anim, row: row ?? action.row) else { continue }
+            if row == nil {   // what's worn moves with it (not needed in battle)
+                a.tops = a.frames.map { columnTops($0, width: anim.width, height: anim.height) }
+                if let png = offsets[sheetName], let o = cgImage(png),
+                   let m = markers(sheet: o, anim: anim, row: action.row, count: a.frames.count) {
+                    a.heads = m.heads; a.centres = m.centres; a.hands = m.hands
+                }
+            }
+            out[action] = a
         }
         guard let idle = out[.idle] else { throw SpriteError.noIdle }
-        if row == nil {   // what's worn follows the head (not needed in battle)
-            for (k, a) in out {
+        if row == nil {
+            // without an offsets sheet, find the head and feet by matching (slower)
+            for (k, a) in out where a.heads.isEmpty {
                 let (heads, bases) = track(idle: idle, anim: a)
                 out[k]?.heads = heads
-                out[k]?.bases = bases
+                out[k]?.centres = bases
             }
         }
         return SpriteSet(animations: out)
+    }
+
+    /// Each column's top opaque row, centre-relative (`Int16.max`: empty).
+    static func columnTops(_ f: CGImage, width: Int, height: Int) -> [Int16] {
+        let m = mask(f, width: width, height: height)
+        return (0..<width).map { x in
+            for y in 0..<height where m[y * width + x] { return Int16(y - height / 2) }
+            return .max
+        }
+    }
+
+    /// The offsets sheet's markers (PMD SpriteCollab): one pixel each per frame,
+    /// black the head, green the body's centre, red and blue the hands. A frame
+    /// missing one (two markers on one pixel) borrows it from the frame before.
+    static func markers(sheet: CGImage, anim: AnimData.Anim, row: Int, count: Int)
+        -> (heads: [CGPoint], centres: [CGPoint], hands: [[CGPoint]])? {
+        let fw = anim.width, fh = anim.height
+        let rows = sheet.height / fh
+        let r = rows > row ? row : 0
+        guard sheet.width >= count * fw, sheet.height >= (r + 1) * fh,
+              let strip = sheet.cropping(to: CGRect(x: 0, y: r * fh, width: count * fw, height: fh)) else { return nil }
+        let w = count * fw
+        var buf = [UInt8](repeating: 0, count: w * fh * 4)
+        buf.withUnsafeMutableBytes { ptr in
+            guard let ctx = CGContext(data: ptr.baseAddress, width: w, height: fh, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                      space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
+            ctx.draw(strip, in: CGRect(x: 0, y: 0, width: w, height: fh))
+        }
+        var heads: [CGPoint] = [], centres: [CGPoint] = [], hands: [[CGPoint]] = []
+        var any = false
+        for f in 0..<count {
+            var head: CGPoint?, centre: CGPoint?, red: CGPoint?, blue: CGPoint?
+            for y in 0..<fh {
+                for x in 0..<fw {
+                    let i = (y * w + f * fw + x) * 4
+                    guard buf[i + 3] >= 200 else { continue }
+                    let (rr, gg, bb) = (buf[i], buf[i + 1], buf[i + 2])
+                    let p = CGPoint(x: Double(x - fw / 2), y: Double(y - fh / 2))
+                    if rr < 60 && gg < 60 && bb < 60 { head = p }
+                    else if gg > 200 && rr < 60 && bb < 60 { centre = p }
+                    else if rr > 200 && gg < 60 && bb < 60 { red = p }
+                    else if bb > 200 && rr < 60 && gg < 60 { blue = p }
+                }
+            }
+            if head != nil || centre != nil { any = true }
+            let c = centre ?? centres.last ?? head ?? .zero
+            let h = head ?? heads.last ?? c
+            centres.append(c)
+            heads.append(h)
+            hands.append([red ?? hands.last?[0] ?? c, blue ?? hands.last?[1] ?? c])
+        }
+        return any ? (heads, centres, hands) : nil
     }
 
     static func cgImage(_ png: Data) -> CGImage? {
@@ -249,7 +319,7 @@ enum PMDDecoder {
     }
 
     /// Where the head and the feet are in each frame of `anim` (SpriteAnimation
-    /// .heads, .bases). A part of the body in the first idle frame (the upper half,
+    /// .heads, .centres: the feet here). A part of the body in the first idle frame (the upper half,
     /// the lowest third), with a margin of the empty space around it, is matched
     /// against each frame: the shift where the most pixels agree is how far that
     /// part has moved. The whole part counts, so ears that fold or a tail that

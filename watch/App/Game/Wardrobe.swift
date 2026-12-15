@@ -117,30 +117,63 @@ extension GameStore {
     }
 }
 
-/// How the Pokémon has moved in the frame shown, for what it wears to move with it.
-/// An outfit is placed on the first idle frame; in any other frame the head and
-/// the feet are somewhere else, and each accessory moves between the two by how
-/// high it sits: when only the head moves (a breath, a nod) a hat goes all the way,
-/// a bow tie partly, a skirt not at all; when the whole body moves (a hop, a step)
-/// everything goes with it.
+/// How the Pokémon has moved in the frame shown, for what it wears to move with
+/// it. An outfit is placed on the first idle frame; in any other frame each
+/// accessory follows what it's on:
+/// - a hat rests on the head: as high above the top of the body in the columns
+///   under it as it was (a crest that folds, a head that bobs, a hop);
+/// - glasses and a mouth's things follow the face (the head marker);
+/// - a bow tie or a scarf, halfway between face and body;
+/// - a held one, the nearer hand;
+/// - anything beside it (a balloon, a sparkle), the body.
 struct OutfitMotion {
-    let head: CGSize, base: CGSize   // how far each moved
-    let top: Double, foot: Double    // their heights in the first idle frame
+    private let idle: SpriteAnimation, anim: SpriteAnimation, frame: Int
 
     init?(idle: SpriteAnimation, anim: SpriteAnimation, t: Double) {
-        guard let h0 = idle.heads.first, let b0 = idle.bases.first, let now = anim.body(at: t) else { return nil }
-        top = h0.y
-        foot = b0.y
-        head = CGSize(width: now.head.x - h0.x, height: now.head.y - h0.y)
-        base = CGSize(width: now.base.x - b0.x, height: now.base.y - b0.y)
+        guard !idle.heads.isEmpty, !idle.centres.isEmpty else { return nil }
+        let i = anim.index(at: t)
+        guard anim.heads.indices.contains(i), anim.centres.indices.contains(i) else { return nil }
+        self.idle = idle
+        self.anim = anim
+        frame = i
     }
 
-    /// In sprite pixels, for an accessory at height `y` (from the frame's centre).
-    func offset(y: Double) -> CGSize {
-        let w = foot - top > 1 ? min(1, max(0, (foot - y) / (foot - top))) : 1
+    private func moved(_ now: CGPoint, _ then: CGPoint) -> CGSize { CGSize(width: now.x - then.x, height: now.y - then.y) }
+    private var head: CGSize { moved(anim.heads[frame], idle.heads[0]) }
+    private var body: CGSize { moved(anim.centres[frame], idle.centres[0]) }
+
+    /// In sprite pixels, for an accessory placed at `p`.
+    func offset(_ p: PlacedAccessory) -> CGSize {
+        let a = Accessory.byID[p.item]
+        let half = Double(a?.width ?? 0) * p.scale / 2, bottom = p.y + Double(a?.height ?? 0) * p.scale / 2
+        let d: CGSize
+        // resting on the head: a hat, or anything placed on top of the body
+        let left = Int((p.x - half).rounded()), right = Int((p.x + half).rounded())
+        if let t0 = idle.top(frame: 0, from: left, to: right),
+           a?.anchor == .head || bottom <= Double(t0) + 2 {
+            let dx = Int(head.width.rounded())
+            if let t = anim.top(frame: frame, from: left + dx, to: right + dx) {
+                d = CGSize(width: Double(dx), height: Double(t - t0))
+            } else {
+                d = head
+            }
+        } else {
+            switch a?.anchor {
+            case .eyes, .mouth, .head: d = head
+            case .neck: d = CGSize(width: (head.width + body.width) / 2, height: (head.height + body.height) / 2)
+            case .hand:
+                // the hand it's nearer in the first idle frame
+                if let ref = idle.hands.first, ref.count == 2, anim.hands.indices.contains(frame) {
+                    let near = hypot(p.x - ref[0].x, p.y - ref[0].y) <= hypot(p.x - ref[1].x, p.y - ref[1].y) ? 0 : 1
+                    d = moved(anim.hands[frame][near], ref[near])
+                } else {
+                    d = body
+                }
+            default: d = body
+            }
+        }
         // whole pixels, as the sprite moves
-        return CGSize(width: (base.width + (head.width - base.width) * w).rounded(),
-                      height: (base.height + (head.height - base.height) * w).rounded())
+        return CGSize(width: d.width.rounded(), height: d.height.rounded())
     }
 }
 
@@ -155,7 +188,7 @@ struct OutfitLayer: View {
     var body: some View {
         ZStack {
             ForEach(items) { p in
-                let d = motion?.offset(y: p.y) ?? .zero
+                let d = motion?.offset(p) ?? .zero
                 if let img = AccessoryArt.image(p.item) {
                     Image(decorative: img, scale: 1)
                         .resizable()

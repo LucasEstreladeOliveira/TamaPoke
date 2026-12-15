@@ -28,8 +28,23 @@ struct DressUpView: View {
     private var current: Int { slot ?? game.activeSlot }
     private var pet: PetState? {
         guard game.team.indices.contains(current) else { return nil }
-        return current == game.activeSlot ? game.state : game.team[current]
+        var s = current == game.activeSlot ? game.state : game.team[current]
+        #if DEBUG
+        // checking accessories on other species: `-species 817`
+        if let n = Self.debugArg("-species").flatMap(Int16.init) { s.species = n }
+        #endif
+        return s
     }
+
+    #if DEBUG
+    private static func debugArg(_ name: String) -> String? {
+        let a = ProcessInfo.processInfo.arguments
+        guard let i = a.firstIndex(of: name), i + 1 < a.count else { return nil }
+        return a[i + 1]
+    }
+    /// `-pose walkRight`: that animation instead of idle (checking accessories).
+    private static let debugPose = debugArg("-pose").flatMap(PetAction.init(rawValue:))
+    #endif
     private var selectedIndex: Int? { items.firstIndex { $0.id == selection } }
 
     var body: some View {
@@ -161,12 +176,17 @@ struct DressUpView: View {
                     TimelineView(.animation(minimumInterval: 1.0 / 12)) { tl in
                         // what it wears moves with it (OutfitMotion), as on the home screen
                         let t = tl.date.timeIntervalSinceReferenceDate
-                        let motion = OutfitMotion(idle: idle, anim: idle, t: t)
+                        #if DEBUG
+                        let shown = Self.debugPose.flatMap { set.animation($0) } ?? idle
+                        #else
+                        let shown = idle
+                        #endif
+                        let motion = OutfitMotion(idle: idle, anim: shown, t: t)
                         ZStack {
                             ForEach(items.filter(\.behind)) { p in placed(p, f, stage: size, motion: motion) }
-                            Image(decorative: idle.frame(at: t), scale: 1)
+                            Image(decorative: shown.frame(at: t), scale: 1)
                                 .resizable().interpolation(.none)
-                                .frame(width: idle.size.width * f.k, height: idle.size.height * f.k)
+                                .frame(width: shown.size.width * f.k, height: shown.size.height * f.k)
                                 .position(f.centre)
                                 .allowsHitTesting(false)
                             ForEach(items.filter { !$0.behind }) { p in placed(p, f, stage: size, motion: motion) }
@@ -218,7 +238,7 @@ struct DressUpView: View {
     @ViewBuilder
     private func placed(_ p: PlacedAccessory, _ f: Fit, stage: CGSize, motion: OutfitMotion?) -> some View {
         if let img = AccessoryArt.image(p.item) {
-            let d = motion?.offset(y: p.y) ?? .zero
+            let d = motion?.offset(p) ?? .zero
             let w = CGFloat(img.width) * f.k * p.scale, h = CGFloat(img.height) * f.k * p.scale
             let on = p.id == selection
             Image(decorative: img, scale: 1)
@@ -460,7 +480,7 @@ struct DressUpView: View {
         #if DEBUG
         // screenshots: `-wear tophat,shades,…` puts those on where a tap would
         let args = ProcessInfo.processInfo.arguments
-        if items.isEmpty, let i = args.firstIndex(of: "-wear"), i + 1 < args.count, let pet {
+        if let i = args.firstIndex(of: "-wear"), i + 1 < args.count, let pet {
             if let idle = sprites.sprite(Int(pet.species), shiny: pet.shiny)?.animation(.idle) {
                 items = args[i + 1].split(separator: ",").compactMap { Accessory.byID[String($0)] }.map { Self.wearing($0, on: idle) }
                 if args.contains("-keep") { keep(quietly: true) }

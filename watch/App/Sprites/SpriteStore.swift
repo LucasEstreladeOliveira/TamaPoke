@@ -25,6 +25,16 @@ actor SpriteStore {
         return URLSession(configuration: cfg)
     }()
 
+    /// For the offsets of a sprite that's already here: gives up at once offline
+    /// (the sprite is shown anyway, and they're tried again next time).
+    private static let quick: URLSession = {
+        let cfg = URLSessionConfiguration.default
+        cfg.timeoutIntervalForRequest = 8
+        cfg.waitsForConnectivity = false
+        cfg.timeoutIntervalForResource = 15
+        return URLSession(configuration: cfg)
+    }()
+
     nonisolated static func folderName(_ key: Key) -> String {
         String(format: "%04d", key.dex) + (key.shiny ? "s" : "")
     }
@@ -32,6 +42,12 @@ actor SpriteStore {
     nonisolated static var cacheRoot: URL {
         let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         return base.appendingPathComponent("Sprites", isDirectory: true)
+    }
+
+    /// Offsets sheets fetched later for sprites that came without them (bundled
+    /// ones, and downloads from before they were fetched).
+    nonisolated static func offsetsFolder(_ key: Key) -> URL {
+        cacheRoot.appendingPathComponent("Offsets", isDirectory: true).appendingPathComponent(folderName(key), isDirectory: true)
     }
 
     nonisolated static var bundleRoot: URL? {
@@ -126,9 +142,45 @@ actor SpriteStore {
     }
 
     private static func load(_ key: Key, session: URLSession) async throws -> SpriteSet {
-        if let folder = localFolder(key) { return try decode(folder: folder) }
+        if let folder = localFolder(key) {
+            await fetchOffsetsIfMissing(key, folder: folder)
+            return try decode(folder: folder, key: key)
+        }
         let folder = try await download(key, session: session)
-        return try decode(folder: folder)
+        return try decode(folder: folder, key: key)
+    }
+
+    /// Where a sheet's offsets are: with the sprite, or fetched later.
+    private static func offsetsFile(_ sheet: String, folder: URL, key: Key?) -> URL? {
+        let fm = FileManager.default
+        let here = folder.appendingPathComponent("\(sheet)-Offsets.png")
+        if fm.fileExists(atPath: here.path) { return here }
+        guard let key else { return nil }
+        let later = offsetsFolder(key).appendingPathComponent("\(sheet)-Offsets.png")
+        return fm.fileExists(atPath: later.path) ? later : nil
+    }
+
+    /// A sprite from before offsets were fetched (or a bundled one): get them now.
+    private static func fetchOffsetsIfMissing(_ key: Key, folder: URL) async {
+        guard let xml = try? Data(contentsOf: folder.appendingPathComponent("AnimData.xml")),
+              let anim = try? AnimData(xml: xml) else { return }
+        let sheets = Set(PetAction.sheetNames.compactMap { anim.sheet(for: $0) })
+            .filter { offsetsFile($0, folder: folder, key: key) == nil }
+        guard !sheets.isEmpty else { return }
+        let remote = remoteFolder(key)
+        let dest = offsetsFolder(key)
+        try? FileManager.default.createDirectory(at: dest, withIntermediateDirectories: true)
+        await withTaskGroup(of: Void.self) { group in
+            for sheet in sheets {
+                group.addTask {
+                    guard let (d, r) = try? await quick.data(from: remote.appendingPathComponent("\(sheet)-Offsets.png")),
+                          let code = (r as? HTTPURLResponse)?.statusCode else { return }   // offline: next time
+                    // none on the server: an empty file, so it isn't asked for again
+                    let keep = code == 200 ? d : code == 404 ? Data() : nil
+                    try? keep?.write(to: dest.appendingPathComponent("\(sheet)-Offsets.png"), options: .atomic)
+                }
+            }
+        }
     }
 
     /// A battle's sprites: idle, attack and hurt seen from one direction (sheet
@@ -138,7 +190,7 @@ actor SpriteStore {
         let key = Self.key(dex: dex, shiny: shiny)
         let folder: URL
         if let f = Self.localFolder(key) { folder = f } else { folder = try await Self.download(key, session: session) }
-        return try Self.decode(folder: folder, row: row)
+        return try Self.decode(folder: folder, key: key, row: row)
     }
 
     /// Animations seen from all 8 directions (index = sheet row: 0 down, 1 down-right,
@@ -161,17 +213,20 @@ actor SpriteStore {
         return out
     }
 
-    static func decode(folder: URL, row: Int? = nil) throws -> SpriteSet {
+    static func decode(folder: URL, key: Key? = nil, row: Int? = nil) throws -> SpriteSet {
         let xml = try Data(contentsOf: folder.appendingPathComponent("AnimData.xml"))
         let anim = try AnimData(xml: xml)
-        var sheets: [String: Data] = [:]
+        var sheets: [String: Data] = [:], offsets: [String: Data] = [:]
         for name in PetAction.sheetNames {
             guard let sheet = anim.sheet(for: name) else { continue }
             if let d = try? Data(contentsOf: folder.appendingPathComponent("\(sheet)-Anim.png")) {
                 sheets[sheet] = d
             }
+            if row == nil, let f = offsetsFile(sheet, folder: folder, key: key), let d = try? Data(contentsOf: f) {
+                offsets[sheet] = d
+            }
         }
-        return try PMDDecoder.decode(animData: xml, sheets: sheets, row: row)
+        return try PMDDecoder.decode(animData: xml, sheets: sheets, offsets: offsets, row: row)
     }
 
     private static func remoteFolder(_ key: Key) -> URL {
@@ -196,6 +251,12 @@ actor SpriteStore {
                     let (d, r) = try await session.data(from: remote.appendingPathComponent("\(sheet)-Anim.png"))
                     return (sheet, (r as? HTTPURLResponse)?.statusCode == 200 ? d : nil)
                 }
+                // where the head and hands are in each frame (~1 KB; fine without)
+                group.addTask {
+                    let got = try? await session.data(from: remote.appendingPathComponent("\(sheet)-Offsets.png"))
+                    let ok = (got?.1 as? HTTPURLResponse)?.statusCode == 200
+                    return ("\(sheet)-Offsets", ok ? got?.0 : nil)
+                }
             }
             for try await (sheet, d) in group { if let d { files[sheet] = d } }
         }
@@ -205,7 +266,10 @@ actor SpriteStore {
         let dest = cacheRoot.appendingPathComponent(folderName(key), isDirectory: true)
         let tmp = cacheRoot.appendingPathComponent(".tmp-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: tmp, withIntermediateDirectories: true)
-        for (sheet, d) in files { try d.write(to: tmp.appendingPathComponent("\(sheet)-Anim.png")) }
+        for (sheet, d) in files {
+            let name = sheet.hasSuffix("-Offsets") ? "\(sheet).png" : "\(sheet)-Anim.png"
+            try d.write(to: tmp.appendingPathComponent(name))
+        }
         try xml.write(to: tmp.appendingPathComponent("AnimData.xml"))
         try? fm.removeItem(at: dest)
         try fm.moveItem(at: tmp, to: dest)
