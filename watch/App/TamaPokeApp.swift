@@ -44,6 +44,8 @@ struct RootView: View {
             FetchView()  // screenshots of the fetch game
         } else if ProcessInfo.processInfo.arguments.contains("-petting") {
             PettingView()  // screenshots and UI tests of petting
+        } else if ProcessInfo.processInfo.arguments.contains("-park") {
+            ParkView()  // screenshots of the park
         } else if ProcessInfo.processInfo.arguments.contains("-bath") {
             BathView()  // screenshots and UI tests of the bath
         } else if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-dexdetail"),

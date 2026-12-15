@@ -5,12 +5,27 @@ import SwiftUI
 struct TeamCard: View {
     let inset: EdgeInsets
     @EnvironmentObject var game: GameStore
+    @State private var showPark = false
 
     var body: some View {
         let l = game.link
         VStack(spacing: 5) {
-            Text("Team \(game.team.count)/\(GameStore.maxTeam)")
-                .font(.system(size: 14, weight: .semibold, design: .rounded))
+            HStack {
+                Text("Team \(game.team.count)/\(GameStore.maxTeam)")
+                    .font(.system(size: 14, weight: .semibold, design: .rounded))
+                Spacer(minLength: 4)
+                // the whole team out together (ParkView)
+                Button {
+                    showPark = true
+                } label: {
+                    Label("Park", systemImage: "tree.fill")
+                        .font(.system(size: 13, weight: .semibold))
+                        .padding(.horizontal, 9).frame(height: 26)
+                        .background(Color(hex: 0x58B868).opacity(0.85), in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .disabled(game.team.isEmpty)
+            }
             if game.team.count < GameStore.maxTeam {
                 Button {
                     game.addToTeam()
@@ -45,6 +60,7 @@ struct TeamCard: View {
         .padding(.horizontal, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(hex: 0x15181F))
+        .fullScreenCover(isPresented: $showPark) { ParkView() }
     }
 
     @ViewBuilder
