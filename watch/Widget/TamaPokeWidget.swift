@@ -3,7 +3,9 @@ import WidgetKit
 
 /// The watch-face complication: the pet you have selected, awake or asleep.
 /// The app rewrites its data and asks for a reload whenever that changes (sleep
-/// only changes from the app), so a single entry with no schedule is enough.
+/// only changes from the app). Asleep it is one still entry. Awake, WidgetKit
+/// can't run an animation, so the timeline schedules the idle animation's
+/// frames one entry each, for a while, then asks to be renewed.
 struct PetEntry: TimelineEntry {
     let date: Date
     let data: ComplicationData?
@@ -19,8 +21,35 @@ struct PetProvider: TimelineProvider {
         completion(current())
     }
 
+    /// How long one timeline animates, and its shortest frame: the watch face
+    /// won't show faster changes, and long timelines cost the extension memory.
+    static let span: TimeInterval = 30 * 60
+    static let minFrame: TimeInterval = 0.25
+    static let maxEntries = 1500
+
     func getTimeline(in context: Context, completion: @escaping (Timeline<PetEntry>) -> Void) {
-        completion(Timeline(entries: [current()], policy: .never))
+        let entry = current()
+        guard let d = entry.data, !d.sleeping, !d.isEgg,
+              let durations = d.frames, durations.count > 1,
+              let frames = ComplicationStore.awakeFrames(count: durations.count) else {
+            completion(Timeline(entries: [entry], policy: .never))
+            return
+        }
+        var entries: [PetEntry] = []
+        var t = Date.now, i = 0
+        let end = t.addingTimeInterval(Self.span)
+        while t < end && entries.count < Self.maxEntries {
+            entries.append(PetEntry(date: t, data: d, image: frames[i]))
+            // frames shorter than the floor are folded into the next one
+            var step = durations[i]
+            i = (i + 1) % frames.count
+            while step < Self.minFrame && i != 0 {
+                step += durations[i]
+                i = (i + 1) % frames.count
+            }
+            t.addTimeInterval(max(step, Self.minFrame))
+        }
+        completion(Timeline(entries: entries, policy: .atEnd))
     }
 
     private func current() -> PetEntry {

@@ -3,8 +3,8 @@ import UIKit
 import WidgetKit
 
 // Shared by the app and its widget extension (the watch-face complication).
-// The app writes the pet on screen into the App Group: a small JSON plus two
-// pre-cut sprite frames, awake and asleep. The extension only reads them, so it
+// The app writes the pet on screen into the App Group: a small JSON plus
+// pre-cut sprite frames (the idle animation, and one asleep frame). The extension only reads them, so it
 // never needs the network or the game engine.
 
 struct ComplicationData: Codable, Equatable {
@@ -15,6 +15,7 @@ struct ComplicationData: Codable, Equatable {
     var sleeping: Bool
     var shiny: Bool
     var images: String     // which pet the saved frames show ("" = none yet)
+    var frames: [Double]? = nil  // seconds per saved idle frame (nil: one still frame)
 
     static let sample = ComplicationData(name: "Pikachu", species: 25, level: 12, isEgg: false,
                                          sleeping: false, shiny: false, images: "")
@@ -46,10 +47,12 @@ enum ComplicationStore {
         try? data.write(to: dir.appendingPathComponent("pet.json"), options: .atomic)
     }
 
-    static func saveImages(awake: CGImage, asleep: CGImage) {
-        guard let dir = folder else { return }
+    static func saveImages(awake: [CGImage], asleep: CGImage) {
+        guard let dir = folder, let first = awake.first else { return }
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        for (name, img) in [("awake.png", awake), ("asleep.png", asleep)] {
+        var files = [("awake.png", first), ("asleep.png", asleep)]
+        for (i, img) in awake.enumerated() { files.append(("awake_\(i).png", img)) }
+        for (name, img) in files {
             if let png = UIImage(cgImage: img).pngData() {
                 try? png.write(to: dir.appendingPathComponent(name), options: .atomic)
             }
@@ -60,6 +63,16 @@ enum ComplicationStore {
         if asleep, let url = file("asleep.png"), let img = UIImage(contentsOfFile: url.path) { return img }
         guard let url = file("awake.png") else { return nil }
         return UIImage(contentsOfFile: url.path)
+    }
+
+    /// The idle animation's frames, or nil if any is missing.
+    static func awakeFrames(count: Int) -> [UIImage]? {
+        var out: [UIImage] = []
+        for i in 0..<count {
+            guard let url = file("awake_\(i).png"), let img = UIImage(contentsOfFile: url.path) else { return nil }
+            out.append(img)
+        }
+        return out
     }
 }
 
@@ -99,6 +112,8 @@ struct ComplicationView: View {
                 .interpolation(.none)
                 .scaledToFit()
                 .opacity(sleeping ? 0.85 : 1)
+                .contentTransition(.identity)
+                .transition(.identity)
         } else {
             Image(systemName: "questionmark.circle").resizable().scaledToFit().padding(4).foregroundStyle(.secondary)
         }
