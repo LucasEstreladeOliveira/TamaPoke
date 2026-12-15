@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Play as a game of fetch: flick up to throw the ball into the field (harder
-/// flicks go farther, sideways flicks aim), and your Pokémon runs after it. If
+/// Play as a game of fetch: aim with the target on the field (drag to move it,
+/// like a trackpad; on the watch the Digital Crown sets the distance), let go
+/// (or tap) to throw, and your Pokémon runs after the ball. If
 /// it gets there before the ball lands it jumps and catches it, worth more the
 /// farther the throw; if not, it fetches it after the bounce for 1 point. Fast
 /// Pokémon (SPEED) can catch the long ones. Five throws; the score trains SPEED
@@ -11,6 +12,7 @@ struct FetchView: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var fetch = Fetch()
     @Environment(\.isLuminanceReduced) private var dimmed
+    @State private var crown = Fetch.startAim.z
 
     var body: some View {
         GeometryReader { geo in
@@ -25,12 +27,21 @@ struct FetchView: View {
                 }
                 .frame(width: size.width, height: size.height)
                 .contentShape(Rectangle())
-                .gesture(DragGesture(minimumDistance: 8).onEnded { v in
-                    fetch.throwBall(velocity: v.velocity, now: .now)
-                })
+                .gesture(DragGesture(minimumDistance: 0)
+                    .onChanged { v in fetch.aim(by: v.translation, in: size) }
+                    .onEnded { _ in fetch.throwBall(now: .now) })
             }
         }
         .ignoresSafeArea()
+        #if os(watchOS)
+        // the crown: how far
+        .focusable()
+        .focusEffectDisabled()
+        .digitalCrownRotation($crown, from: Fetch.nearest, through: Fetch.farthest, by: 0.01,
+                              sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: false)
+        .onChange(of: crown) { _, z in fetch.setAim(z: z) }
+        .onChange(of: fetch.aimZ) { _, z in if abs(crown - z) > 0.001 { crown = z } }
+        #endif
         .task { await fetch.start(game: game) }
         .task {
             #if DEBUG
@@ -66,6 +77,7 @@ struct FetchView: View {
     private func scene(_ f: Field, now: Date) -> some View {
         let ball = fetch.ball(now: now)
         return ZStack {
+            if fetch.phase == .ready { aimGuide(f, now: now) }
             if let ball, ball.z > fetch.petZ { ballView(ball, f) }
             pet(f, now: now)
             if let ball, ball.z <= fetch.petZ { ballView(ball, f) }
@@ -80,6 +92,41 @@ struct FetchView: View {
                     .opacity(1 - max(0, age - 0.7) / 0.4)
             }
         }
+    }
+
+    /// Where the ball will land: lines across the field where a catch is worth a
+    /// point more, the throw's arc in dots, and the target with its points.
+    private func aimGuide(_ f: Field, now: Date) -> some View {
+        let z = fetch.aimZ, x = fetch.aimX
+        let s = f.scale(z)
+        let at = f.ground(z: z, x: x)
+        let pulse = 1 + 0.08 * CGFloat(sin(now.timeIntervalSinceReferenceDate * 6))
+        let pts = Fetch.points(z)
+        return ZStack {
+            ForEach(Fetch.zoneLines, id: \.self) { lz in
+                let a = f.ground(z: lz, x: -1.05), b = f.ground(z: lz, x: 1.05)
+                Path { p in p.move(to: a); p.addLine(to: b) }
+                    .stroke(.white.opacity(0.4), style: StrokeStyle(lineWidth: 1.5 * f.scale(lz) + 0.5, dash: [4, 4]))
+            }
+            ForEach(Array(fetch.arc().enumerated()), id: \.offset) { i, b in
+                let g = f.ground(z: b.z, x: b.x)
+                Circle().fill(.white.opacity(0.85))
+                    .overlay(Circle().stroke(BW.rim.opacity(0.5), lineWidth: 0.5))
+                    .frame(width: 4 * f.scale(b.z) + 1.5, height: 4 * f.scale(b.z) + 1.5)
+                    .position(x: g.x, y: g.y - CGFloat(b.height) * f.scale(b.z))
+            }
+            Ellipse().stroke(BW.rim, lineWidth: 4)
+                .overlay(Ellipse().stroke(BW.cursor, lineWidth: 2))
+                .overlay(Ellipse().fill(BW.cursor.opacity(0.25)))
+                .frame(width: 72 * s * pulse, height: 24 * s * pulse)
+                .position(at)
+            Text("+\(pts)")
+                .font(.bw(BW.compact ? 11 : 14, .heavy))
+                .foregroundStyle(pts >= 4 ? BW.gold : .white)
+                .shadow(color: BW.rim, radius: 0, x: 1, y: 1)
+                .position(x: at.x, y: at.y - 12 * s - 10)
+        }
+        .allowsHitTesting(false)
     }
 
     private func ballView(_ b: Fetch.BallSpot, _ f: Field) -> some View {
@@ -143,15 +190,15 @@ struct FetchView: View {
                 if fetch.phase == .ready {
                     let bob = CGFloat(sin(now.timeIntervalSinceReferenceDate * 5)) * 3
                     VStack(spacing: 2) {
-                        if fetch.round == 0 {
-                            Text("Flick up to throw!")
+                        if fetch.round == 0 && !fetch.aiming {
+                            Text(BW.compact ? "Drag to aim, let go to throw" : "Drag to aim, let go to throw!")
                                 .font(.bw(BW.compact ? 12 : 15))
                                 .bwText()
                                 .padding(.horizontal, 9).padding(.vertical, 4)
                                 .bwPanel(radius: 9)
-                            Image(systemName: "chevron.up").font(.system(size: 12, weight: .heavy)).offset(y: bob)
+                                .lineLimit(1).minimumScaleFactor(0.7)
                         }
-                        Ball().frame(width: 30, height: 30)
+                        Ball().frame(width: 30, height: 30).offset(y: fetch.aiming ? -4 : bob * 0.5)
                     }
                     .padding(.bottom, size.height * 0.03)
                 }
@@ -210,6 +257,13 @@ final class Fetch: ObservableObject {
     struct Result { let score: Int; let catches: Int; let best: Int }
 
     static let horizon: CGFloat = 0.5
+    /// How near and far a throw can land.
+    static let nearest = 0.25, farthest = 0.98
+    static let startAim = (z: 0.55, x: 0.15)
+    /// A catch is worth more the farther the throw: 1 to 5 points.
+    static func points(_ z: Double) -> Int { max(1, min(5, Int(((z - 0.2) / 0.8 * 5).rounded(.up)))) }
+    /// Where the points step up.
+    static let zoneLines: [Double] = [0.36, 0.52, 0.68, 0.84]
     static let rounds = 5
     static let home = (z: 0.16, x: -0.34)
     static let hand = (z: -0.16, x: 0.0)
@@ -223,6 +277,10 @@ final class Fetch: ObservableObject {
     @Published private(set) var biome = 0
     @Published private(set) var petZ = Fetch.home.z
     @Published private(set) var petX = Fetch.home.x
+    @Published private(set) var aimZ = Fetch.startAim.z
+    @Published private(set) var aimX = Fetch.startAim.x
+    @Published private(set) var aiming = false
+    private var aimFrom = Fetch.startAim
     private(set) var poses: [PetAction: [SpriteAnimation]]?
 
     private weak var game: GameStore?
@@ -265,16 +323,45 @@ final class Fetch: ObservableObject {
 
     // MARK: playing
 
-    func throwBall(velocity v: CGSize, now: Date) {
-        guard phase == .ready, v.height < -150 else { return }
-        let power = min(1, max(0.1, Double(-v.height - 150) / 1300))
-        let aim = max(-0.9, min(0.9, Double(v.width / -v.height) * 1.3))
-        let landZ = 0.25 + 0.75 * power
-        current = Throw(at: now, power: power, landZ: landZ, landX: aim,
-                        flight: 0.55 + 0.6 * power)
+    private var power: Double { max(0, min(1, (aimZ - Self.nearest) / (Self.farthest - Self.nearest))) }
+
+    /// Dragging moves the target by how far the finger has gone (up: farther),
+    /// from where it was when the finger went down.
+    func aim(by t: CGSize, in size: CGSize) {
+        guard phase == .ready, size.height > 0 else { return }
+        if !aiming { aiming = true; aimFrom = (aimZ, aimX) }
+        let before = Self.points(aimZ)
+        aimZ = max(Self.nearest, min(Self.farthest, aimFrom.z - Double(t.height / (size.height * 0.45)) * 0.75))
+        aimX = max(-0.95, min(0.95, aimFrom.x + Double(t.width / (size.width * 0.5))))
+        if Self.points(aimZ) != before { Haptics.play(1) }
+    }
+
+    /// The crown: just the distance.
+    func setAim(z: Double) {
+        guard phase == .ready else { return }
+        let before = Self.points(aimZ)
+        aimZ = max(Self.nearest, min(Self.farthest, z))
+        if Self.points(aimZ) != before { Haptics.play(1) }
+    }
+
+    /// Off it goes, to the target.
+    func throwBall(now: Date) {
+        let was = aiming
+        aiming = false
+        guard phase == .ready, was || now.timeIntervalSince(readySince) > 0.3 else { return }
+        current = Throw(at: now, power: power, landZ: aimZ, landX: aimX, flight: 0.55 + 0.6 * power)
         landHandled = false
         phase = .flying
         Haptics.play(9)
+    }
+
+    /// The throw's path to the target, for the dotted arc.
+    func arc() -> [BallSpot] {
+        let peak = 40 + 90 * power
+        return stride(from: 0.1, through: 0.9, by: 0.1).map { u in
+            BallSpot(z: Self.hand.z + (aimZ - Self.hand.z) * u, x: Self.hand.x + (aimX - Self.hand.x) * u,
+                     height: 4 * peak * u * (1 - u))
+        }
     }
 
     func ball(now: Date) -> BallSpot? {
@@ -332,7 +419,7 @@ final class Fetch: ObservableObject {
             if t >= th.flight && !landHandled {
                 landHandled = true
                 if distance(toZ: th.landZ, x: th.landX) < 0.1 {
-                    let points = max(1, Int(((th.landZ - 0.2) / 0.8 * 5).rounded(.up)))
+                    let points = Self.points(th.landZ)
                     catch_(points: points, text: "Catch! +\(points)", now: now, wait: 0.6)
                     catches += 1
                     Haptics.play(4)
@@ -387,7 +474,9 @@ final class Fetch: ObservableObject {
     #if DEBUG
     func autoplay(now: Date) {
         if phase == .ready, now.timeIntervalSince(readySince) > 0.8 {
-            throwBall(velocity: CGSize(width: .random(in: -500...500), height: -.random(in: 500...1500)), now: now)
+            aimZ = .random(in: Self.nearest...Self.farthest)
+            aimX = .random(in: -0.8...0.8)
+            throwBall(now: now)
         }
     }
     #endif
