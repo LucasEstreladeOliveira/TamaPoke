@@ -92,6 +92,7 @@ struct PettingView: View {
                 .resizable()
                 .interpolation(.none)
                 .frame(width: anim.size.width * k, height: anim.size.height * k)
+                .dirt(game.state.dirt, frame: anim.frame(at: t), idle: idle, seed: Int(game.state.species))
                 .scaleEffect(x: 1 + wiggle * 0.03, y: 1 - wiggle * 0.05, anchor: .bottom)
                 .rotationEffect(.degrees(touching ? Double(leanX) * 5 : 0),
                                 anchor: UnitPoint(x: 0.5, y: CGFloat(idle.footRow) / idle.size.height))

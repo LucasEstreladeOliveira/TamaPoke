@@ -49,6 +49,10 @@ Swipe up and down (or turn the Digital Crown) between five pages:
   Pokémon with a Pokémon Boundless Black 2 save. **Sync with PC** on the team card brings in the
   ones you sent from the page, and **Status → Send to PC** sends one back.
 - **Care**: berries (each species secretly loves one), candy, play, training, bath, sleep, pet.
+- **Bath**: scrub your Pokémon with your finger. Suds foam up and the dirt fades;
+  once it's clean, water rinses it and it sparkles. The dirtier, the longer the scrub.
+  It gets dirty little by little as hygiene drops (mud splotches, then stink lines),
+  instead of the board's poop icons.
 - **Pet**: stroke your Pokémon with your finger. It wiggles and the watch purrs; each
   full stroke is a caress (happiness and bond) with a burst of hearts. Five fill
   the hearts and it's overjoyed.

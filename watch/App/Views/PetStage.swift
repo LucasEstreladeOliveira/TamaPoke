@@ -21,7 +21,6 @@ struct PetStage: View {
             TimelineView(.animation(minimumInterval: 1.0 / 12, paused: dimmed)) { tl in
                 let t = tl.date.timeIntervalSinceReferenceDate
                 ZStack {
-                    if !state.isEgg { poops(geo.size) }
                     if state.isEgg {
                         egg(t: t, size: geo.size)
                     } else {
@@ -104,6 +103,7 @@ struct PetStage: View {
                 }
             }
             .frame(width: w, height: h)
+            .dirt(p.silhouette ? 0 : state.dirt, frame: frame, idle: idle, seed: p.dex)
             .position(x: size.width / 2 + p.x, y: cy)
             .opacity(p.opacity)
             effects(t: t, x: size.width / 2 + p.x, headY: headY)
@@ -139,6 +139,17 @@ struct PetStage: View {
                 .foregroundStyle(Color(hex: 0xF0507A))
                 .position(x: x + 14, y: headY - 6 - rise)
         }
+        if state.dirt > 0.6 && state.ceremony == 0 && !state.evolving {
+            // stink lines, wavering up
+            ForEach(0..<2, id: \.self) { i in
+                let k = (t * 0.5 + Double(i) * 0.5).truncatingRemainder(dividingBy: 1)
+                Text("~")
+                    .font(.system(size: 14, weight: .heavy, design: .rounded))
+                    .foregroundStyle(Color(hex: 0x9DB070).opacity(0.9 * (1 - k)))
+                    .rotationEffect(.degrees(90))
+                    .position(x: x + (i == 0 ? -14 : 12) + CGFloat(sin(t * 4 + Double(i) * 2)) * 2, y: headY - 2 - 16 * k)
+            }
+        }
         if state.sleeping {
             let k = (t * 0.8).truncatingRemainder(dividingBy: 1)
             Text("z")
@@ -150,15 +161,6 @@ struct PetStage: View {
                 .font(.system(size: 10))
                 .foregroundStyle(Color(hex: 0x7EC8F0))
                 .position(x: x + 16, y: headY + 4 + CGFloat(sin(t * 3)) * 2)
-        }
-    }
-
-    private func poops(_ size: CGSize) -> some View {
-        let slots: [CGFloat] = [0.16, 0.84, 0.3]
-        return ForEach(0..<Int(min(state.poops, 3)), id: \.self) { i in
-            Text("💩")
-                .font(.system(size: 16))
-                .position(x: size.width * slots[i], y: size.height * groundLine + 4)
         }
     }
 }
