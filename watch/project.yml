@@ -2,6 +2,7 @@ name: TamaPokeWatch
 options:
   deploymentTarget:
     watchOS: "10.0"
+    iOS: "17.0"
   createIntermediateGroups: true
 configFiles:
   Debug: Config.xcconfig
@@ -69,10 +70,73 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: TamaPoke
         INFOPLIST_KEY_WKApplication: YES
-        INFOPLIST_KEY_WKWatchOnly: YES
+        # the iPhone app (TamaPokePhone) is its companion, but it runs on its own too
+        INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp: YES
+        INFOPLIST_KEY_WKCompanionAppBundleIdentifier: $(TAMAPOKE_PHONE_BUNDLE_ID)
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "4"
+        SWIFT_OBJC_BRIDGING_HEADER: Engine/TamaPoke-Bridging-Header.h
+        HEADER_SEARCH_PATHS: $(SRCROOT)/Engine/shim
+        USER_HEADER_SEARCH_PATHS: $(SRCROOT)/Engine $(SRCROOT)/..
+        GCC_PREPROCESSOR_DEFINITIONS: $(inherited) TAMAPOKE_NATIONAL_DEX=1
+      configs:
+        Debug:
+          GCC_PREPROCESSOR_DEFINITIONS: $(inherited) TAMAPOKE_NATIONAL_DEX=1 DEBUG=1
+
+  # the iPhone app: the same game (App/ and the engine) with room to spare, the
+  # dressing room, and the watch app inside it. The two keep one game between
+  # them over WatchConnectivity (App/Game/PairSync.swift).
+  TamaPokePhone:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+      - path: Phone
+      - path: Engine
+      - path: ../pet.cpp
+        group: Engine/Shared
+      - path: ../pet.h
+        group: Engine/Shared
+      - path: ../dexsel.h
+        group: Engine/Shared
+      - path: ../clockzone.h
+        group: Engine/Shared
+      - path: ../audio.h
+        group: Engine/Shared
+      - path: Resources/Sprites
+        type: folder
+        buildPhase: resources
+      - path: Resources/Scenes
+        type: folder
+        buildPhase: resources
+    info:
+      path: Phone/Info.plist
+      properties:
+        TPLinkHost: $(TAMAPOKE_LINK_HOST)
+        TPLinkIP: $(TAMAPOKE_LINK_IP)
+        TPLinkPort: $(TAMAPOKE_LINK_PORT)
+        TPLinkToken: $(TAMAPOKE_LINK_TOKEN)
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSLocalNetworkUsageDescription: TamaPoke syncs Pokémon with TamaPoke Link on your Mac.
+        UILaunchScreen: {}
+    dependencies:
+      - target: TamaPokeWatch
+    settings:
+      base:
+        PRODUCT_NAME: TamaPoke
+        PRODUCT_BUNDLE_IDENTIFIER: $(TAMAPOKE_PHONE_BUNDLE_ID)
+        DEVELOPMENT_TEAM: $(TAMAPOKE_TEAM)
+        CODE_SIGN_STYLE: Automatic
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: TamaPoke
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1"
         SWIFT_OBJC_BRIDGING_HEADER: Engine/TamaPoke-Bridging-Header.h
         HEADER_SEARCH_PATHS: $(SRCROOT)/Engine/shim
         USER_HEADER_SEARCH_PATHS: $(SRCROOT)/Engine $(SRCROOT)/..

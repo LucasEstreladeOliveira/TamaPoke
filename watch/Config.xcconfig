@@ -3,8 +3,11 @@
 //   TAMAPOKE_TEAM: your Apple Developer Team ID (Xcode > Settings > Accounts,
 //                  a free personal team works too). Leave empty to pick it in Xcode.
 //   TAMAPOKE_BUNDLE_ID: must be unique to you, e.g. com.yourname.tamapoke.watch
+//   TAMAPOKE_PHONE_BUNDLE_ID: the iPhone app; the watch app's id must start with
+//                  it, e.g. com.yourname.tamapoke
 TAMAPOKE_TEAM =
 TAMAPOKE_BUNDLE_ID = com.yourname.tamapoke.watch
+TAMAPOKE_PHONE_BUNDLE_ID = com.yourname.tamapoke
 
 // TamaPoke Link (trading with a game save): `python3 link/server.py --watch-config`
 // writes Link.xcconfig with your Mac's address and the link's token. Without it

@@ -7,44 +7,94 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		021D33528A9428F5384AB2E0 /* CareView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C0D45345107C573F85AA15E /* CareView.swift */; };
 		07571D8B51FB4F883AE02429 /* Complication.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18354B0629D7C7D16B57B069 /* Complication.swift */; };
+		0C1B2166799D30E1312ACDFB /* PairSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E60EC30DE71E6D0D80ACB07 /* PairSync.swift */; };
 		1273457CAFE638D3CDB04420 /* TamaPokeWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E5BAF5FA366798D58717E0E /* TamaPokeWidget.swift */; };
 		12BBFDAC94505FF09855712B /* TamaPokeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3213EB85753B0B5340211DF6 /* TamaPokeApp.swift */; };
 		17C6330D586C94FA37EBF449 /* PMDSprite.swift in Sources */ = {isa = PBXBuildFile; fileRef = F33059DB60F5F82AE6688E27 /* PMDSprite.swift */; };
+		1C27432419801CD938A0D064 /* DexView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80EE96F4D3CE36DB97813469 /* DexView.swift */; };
+		1CE531BB7421F6E8738D982F /* Sprites in Resources */ = {isa = PBXBuildFile; fileRef = AA752EEF4607418C067B72CC /* Sprites */; };
 		28289C74F638E8D9B8F81713 /* Scenes in Resources */ = {isa = PBXBuildFile; fileRef = D7727756121BD751C99227E2 /* Scenes */; };
+		28DFDF4A9BE570F7BCBAA21D /* ParkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F41FB101D6A4295E08D33161 /* ParkView.swift */; };
+		2A9EF150EB41993A857AEF31 /* FetchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B550D9A0F236FC5BEF56B7F /* FetchView.swift */; };
+		3680C79A04AD1E5B66A67EA6 /* PhoneTeam.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BC1C911ABA34F1555BDABF9 /* PhoneTeam.swift */; };
+		36C8B4D12EACECF7518E0BB6 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 934F7AA4A9534DC113EA6427 /* Assets.xcassets */; };
+		3758E4012BC1330A113B991E /* AccessoryCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B1F72A4047F4E935327FAF9 /* AccessoryCatalog.swift */; };
+		3C0EC1F83662640C5DD55ABF /* StarterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5288EF4BB28CFA97A3D96F2 /* StarterView.swift */; };
 		3CA4467450AA69CC0185382B /* TamaPokeWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = F6C5D8AAB2A685CDC97CE42E /* TamaPokeWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		42A7FE86FF9FB9F3E836E270 /* SpriteStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94FA8FE3C0F03040B4C5BA36 /* SpriteStore.swift */; };
 		4351C1BDE03D3A65BE6155FE /* Sprites in Resources */ = {isa = PBXBuildFile; fileRef = AA752EEF4607418C067B72CC /* Sprites */; };
+		4803EB702340FC698B848F1C /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC80318C18BDB419AFC5BC28 /* HomeView.swift */; };
 		4A432F45506D54B200E8060A /* BattleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 363C01514E26BBB7DF814958 /* BattleView.swift */; };
 		5092CCC1B1C81BB730B8981C /* PetStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81440DF66752C4B47B774980 /* PetStage.swift */; };
 		52655671DB5116B7F7CB4A0F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CA7BB22EB2EA7FD76BBC2A7C /* Assets.xcassets */; };
+		577CF5C52F2DD97B2F78E9CE /* TamaPokeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3213EB85753B0B5340211DF6 /* TamaPokeApp.swift */; };
+		5847783EFFAAC02F46FBFE7B /* PettingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73EE98728C23D4E61B4DD387 /* PettingView.swift */; };
 		58568B5EAFDEC9EC4F9A0DE0 /* PetState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0750AA8394F8B25A5EA284EC /* PetState.swift */; };
 		5A2CB42E28C8F7C3EB2C2B4F /* SpriteLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD07FF80622EEFAC80E16E51 /* SpriteLibrary.swift */; };
 		5B98929F49570F672847650C /* SpriteStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94FA8FE3C0F03040B4C5BA36 /* SpriteStore.swift */; };
 		5D421DC171F0C8D9AF5F9EB5 /* GameStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32B85F5D2CB592D7BA8A8F3B /* GameStore.swift */; };
+		624F9C0AA251D46D4E0B5FD7 /* PetState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0750AA8394F8B25A5EA284EC /* PetState.swift */; };
+		627E35BC9507C470E397BECD /* SceneBackground.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6767AFE8C2E849F6876B8CEB /* SceneBackground.swift */; };
+		697690EF548D0A0D43575272 /* PairSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E60EC30DE71E6D0D80ACB07 /* PairSync.swift */; };
+		6AF3195F4973EB2BFC64EDBE /* Wardrobe.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC4D3010163DD81A8BCF79FB /* Wardrobe.swift */; };
 		6BCCBA850840D323DBAA14E9 /* Preferences.mm in Sources */ = {isa = PBXBuildFile; fileRef = 22DABC39FC5E9808292E775E /* Preferences.mm */; };
 		75DE6FACD4C25491A297989E /* GameDex.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86EBCDEE40347E17B04179E5 /* GameDex.swift */; };
 		765426F4EE2C003FAC23215A /* SceneBackground.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6767AFE8C2E849F6876B8CEB /* SceneBackground.swift */; };
 		7671CB02BE53C3455A05D141 /* BathView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F0E5C4649A0B6792D797463 /* BathView.swift */; };
 		78E442C5556E0E2C2EDD891B /* ComplicationBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7831F2141AB5A1AF16DE6E5E /* ComplicationBridge.swift */; };
+		7D12D1968C8D3F556BC5E44D /* Dirt.swift in Sources */ = {isa = PBXBuildFile; fileRef = B47D8DB1E90B43AD754641D0 /* Dirt.swift */; };
 		825BF1EE0AC190259B536DBA /* Dex.swift in Sources */ = {isa = PBXBuildFile; fileRef = F98D8169A1406D0673E0CEF0 /* Dex.swift */; };
+		83DE24FF6C0376AD49CBBE1C /* pet.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4E18E404BEBED74E11321A0E /* pet.cpp */; };
 		84763A641BDD3E3C85062ED0 /* Link.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DC6BFF0D5B75E824558257C /* Link.swift */; };
+		86A13F8F780FA4BCBB7D7DD6 /* Dex.swift in Sources */ = {isa = PBXBuildFile; fileRef = F98D8169A1406D0673E0CEF0 /* Dex.swift */; };
+		86C261EB2BE77035DE355211 /* PhoneApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6540376543BD19C989DDCD9 /* PhoneApp.swift */; };
 		8CB843E7032D6CC0749B7CBE /* FetchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B550D9A0F236FC5BEF56B7F /* FetchView.swift */; };
+		8D12C5B230B18C44B396B144 /* Link.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DC6BFF0D5B75E824558257C /* Link.swift */; };
+		8DD36DBE2F266FFEE8622574 /* GameDex.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86EBCDEE40347E17B04179E5 /* GameDex.swift */; };
+		963912C4412A0C8A0E35511D /* ComplicationBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7831F2141AB5A1AF16DE6E5E /* ComplicationBridge.swift */; };
+		98BA914FC7F26C66BC139ECF /* SpriteLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD07FF80622EEFAC80E16E51 /* SpriteLibrary.swift */; };
+		A1F819B1EB6405CEC802D1A8 /* GameStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32B85F5D2CB592D7BA8A8F3B /* GameStore.swift */; };
+		A5F5C3D3338E1A72D4EE2267 /* DressUpView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57313702AFAE03B0B7E6E73B /* DressUpView.swift */; };
 		A7B3F0FE2EF0D7560752FF3D /* Complication.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18354B0629D7C7D16B57B069 /* Complication.swift */; };
 		A860241F30164A25AD54DFF5 /* PettingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73EE98728C23D4E61B4DD387 /* PettingView.swift */; };
+		ACAEC6F0E740404AB6AF09C5 /* PMDSprite.swift in Sources */ = {isa = PBXBuildFile; fileRef = F33059DB60F5F82AE6688E27 /* PMDSprite.swift */; };
 		AF27271011F557A6EF7A46C5 /* TamaEngine.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 3C16BEFB12FC2E084E7ECADE /* TamaEngine.cpp */; };
+		B5F0CB05B67D53F94C4A5DD3 /* TamaEngine.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 3C16BEFB12FC2E084E7ECADE /* TamaEngine.cpp */; };
+		B74FF8AD69E40E6334757338 /* PetStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81440DF66752C4B47B774980 /* PetStage.swift */; };
 		B85B11A662B18D438F79050B /* StatusView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDDC1D0838268FEE08294838 /* StatusView.swift */; };
 		B990672ED00F5B2FB6554139 /* pet.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4E18E404BEBED74E11321A0E /* pet.cpp */; };
 		BA343CB7BD94180D673F78C1 /* CareView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C0D45345107C573F85AA15E /* CareView.swift */; };
 		C10E3188ACA4421E41BB4222 /* DexView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80EE96F4D3CE36DB97813469 /* DexView.swift */; };
+		C194748F71CBAE588FFE19DA /* TeamView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB549BE376480FE76ABC8569 /* TeamView.swift */; };
+		C4243BA3E7E92D0F3A579A64 /* Wardrobe.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC4D3010163DD81A8BCF79FB /* Wardrobe.swift */; };
 		CA0ACCBBA47B07247218C895 /* Dirt.swift in Sources */ = {isa = PBXBuildFile; fileRef = B47D8DB1E90B43AD754641D0 /* Dirt.swift */; };
+		CC9E46B1AA0F20DCA0F70E76 /* CloseButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB8488E0C35C7437CE49F78C /* CloseButton.swift */; };
 		CDA09E65AB6CAD5FA4F18F1F /* StarterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5288EF4BB28CFA97A3D96F2 /* StarterView.swift */; };
 		D383D8D72D33BF99BC80A518 /* ParkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F41FB101D6A4295E08D33161 /* ParkView.swift */; };
 		D4E75030DF85E954A7BCC760 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC80318C18BDB419AFC5BC28 /* HomeView.swift */; };
+		DC39D62BBFFBA5B728DEEDF7 /* TamaPokeWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 8410570235A7B38CBFC21090 /* TamaPokeWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		E0D07A9F728F3291DAFC85A3 /* Scenes in Resources */ = {isa = PBXBuildFile; fileRef = D7727756121BD751C99227E2 /* Scenes */; };
+		E0D974FC646E75540F4F703D /* TypeChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95CFF2590B8675D3C5F69FBC /* TypeChart.swift */; };
 		F08D7CA01268D5FC1CBDD697 /* TeamView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB549BE376480FE76ABC8569 /* TeamView.swift */; };
+		F14D1F729E72CE15DF5D4529 /* BattleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 363C01514E26BBB7DF814958 /* BattleView.swift */; };
 		F2DC50E9F5FE676346817B97 /* TypeChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95CFF2590B8675D3C5F69FBC /* TypeChart.swift */; };
+		F312D1F54DC4256B16DEBDCD /* Preferences.mm in Sources */ = {isa = PBXBuildFile; fileRef = 22DABC39FC5E9808292E775E /* Preferences.mm */; };
+		F9129726ACBC6FC2A9A093E5 /* BathView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F0E5C4649A0B6792D797463 /* BathView.swift */; };
+		FC22F8CF0B599AE4766FDE3B /* AccessoryCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B1F72A4047F4E935327FAF9 /* AccessoryCatalog.swift */; };
+		FC803A2808764C604793205B /* CloseButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB8488E0C35C7437CE49F78C /* CloseButton.swift */; };
+		FE4C71544AB251E6CD246495 /* StatusView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDDC1D0838268FEE08294838 /* StatusView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		2A18E5608039423087AA465B /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 3747C5CC8514DC04F2D80370 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 7AF3B285ED8CA289CB88E04D;
+			remoteInfo = TamaPokeWatch;
+		};
 		2F865809647692A3814943A6 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 3747C5CC8514DC04F2D80370 /* Project object */;
@@ -55,6 +105,17 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
+		E6ED7B154B8BD63E64026981 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				DC39D62BBFFBA5B728DEEDF7 /* TamaPokeWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		EA4C30DFE13B5BBF11CE966D /* Embed Foundation Extensions */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
@@ -86,21 +147,29 @@
 		3E72EDA90BF017E5D5F68B67 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		4B550D9A0F236FC5BEF56B7F /* FetchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FetchView.swift; sourceTree = "<group>"; };
 		4E18E404BEBED74E11321A0E /* pet.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = pet.cpp; path = ../../pet.cpp; sourceTree = "<group>"; };
+		57313702AFAE03B0B7E6E73B /* DressUpView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DressUpView.swift; sourceTree = "<group>"; };
 		6767AFE8C2E849F6876B8CEB /* SceneBackground.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneBackground.swift; sourceTree = "<group>"; };
+		6BC1C911ABA34F1555BDABF9 /* PhoneTeam.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneTeam.swift; sourceTree = "<group>"; };
 		73EE98728C23D4E61B4DD387 /* PettingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PettingView.swift; sourceTree = "<group>"; };
 		7831F2141AB5A1AF16DE6E5E /* ComplicationBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComplicationBridge.swift; sourceTree = "<group>"; };
 		80EE96F4D3CE36DB97813469 /* DexView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DexView.swift; sourceTree = "<group>"; };
 		81440DF66752C4B47B774980 /* PetStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PetStage.swift; sourceTree = "<group>"; };
 		8410570235A7B38CBFC21090 /* TamaPokeWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TamaPokeWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		86EBCDEE40347E17B04179E5 /* GameDex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameDex.swift; sourceTree = "<group>"; };
+		872B76D85D35CCDCAE046B13 /* TamaPokePhone.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = TamaPokePhone.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		8C0D45345107C573F85AA15E /* CareView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CareView.swift; sourceTree = "<group>"; };
+		8E60EC30DE71E6D0D80ACB07 /* PairSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairSync.swift; sourceTree = "<group>"; };
 		8F0E5C4649A0B6792D797463 /* BathView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BathView.swift; sourceTree = "<group>"; };
+		934F7AA4A9534DC113EA6427 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		94FA8FE3C0F03040B4C5BA36 /* SpriteStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpriteStore.swift; sourceTree = "<group>"; };
 		95CFF2590B8675D3C5F69FBC /* TypeChart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypeChart.swift; sourceTree = "<group>"; };
+		9B1F72A4047F4E935327FAF9 /* AccessoryCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessoryCatalog.swift; sourceTree = "<group>"; };
+		A7BCF3F555AFA766C48DDBC5 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		A841FFE614764F22EC9B76B9 /* TamaPoke-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "TamaPoke-Bridging-Header.h"; sourceTree = "<group>"; };
 		AA752EEF4607418C067B72CC /* Sprites */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Sprites; path = Resources/Sprites; sourceTree = SOURCE_ROOT; };
 		B47D8DB1E90B43AD754641D0 /* Dirt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Dirt.swift; sourceTree = "<group>"; };
 		B5288EF4BB28CFA97A3D96F2 /* StarterView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StarterView.swift; sourceTree = "<group>"; };
+		B6540376543BD19C989DDCD9 /* PhoneApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneApp.swift; sourceTree = "<group>"; };
 		BC80318C18BDB419AFC5BC28 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		BD07FF80622EEFAC80E16E51 /* SpriteLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpriteLibrary.swift; sourceTree = "<group>"; };
 		C7D093BBC18C97441BB2B0F4 /* pet.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = pet.h; path = ../../pet.h; sourceTree = "<group>"; };
@@ -110,12 +179,14 @@
 		D7727756121BD751C99227E2 /* Scenes */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Scenes; path = Resources/Scenes; sourceTree = SOURCE_ROOT; };
 		DB549BE376480FE76ABC8569 /* TeamView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeamView.swift; sourceTree = "<group>"; };
 		E1D02A13AE0B91791118905C /* TamaEngine.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TamaEngine.h; sourceTree = "<group>"; };
+		EC4D3010163DD81A8BCF79FB /* Wardrobe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Wardrobe.swift; sourceTree = "<group>"; };
 		F33059DB60F5F82AE6688E27 /* PMDSprite.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PMDSprite.swift; sourceTree = "<group>"; };
 		F41FB101D6A4295E08D33161 /* ParkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParkView.swift; sourceTree = "<group>"; };
 		F6C5D8AAB2A685CDC97CE42E /* TamaPokeWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TamaPokeWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		F98D8169A1406D0673E0CEF0 /* Dex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Dex.swift; sourceTree = "<group>"; };
+		FB8488E0C35C7437CE49F78C /* CloseButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloseButton.swift; sourceTree = "<group>"; };
 		FDDC1D0838268FEE08294838 /* StatusView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusView.swift; sourceTree = "<group>"; };
-		"TEMP_159B23EB-0921-401C-B4CC-A100179EEFE8" /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
+		"TEMP_1A5946BF-2989-4136-A01B-E039ECBE4853" /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -125,6 +196,7 @@
 				8F0E5C4649A0B6792D797463 /* BathView.swift */,
 				363C01514E26BBB7DF814958 /* BattleView.swift */,
 				8C0D45345107C573F85AA15E /* CareView.swift */,
+				FB8488E0C35C7437CE49F78C /* CloseButton.swift */,
 				80EE96F4D3CE36DB97813469 /* DexView.swift */,
 				B47D8DB1E90B43AD754641D0 /* Dirt.swift */,
 				4B550D9A0F236FC5BEF56B7F /* FetchView.swift */,
@@ -151,9 +223,22 @@
 			path = Widget;
 			sourceTree = "<group>";
 		};
+		47B22F5E56D766AC4660BA17 /* Phone */ = {
+			isa = PBXGroup;
+			children = (
+				934F7AA4A9534DC113EA6427 /* Assets.xcassets */,
+				57313702AFAE03B0B7E6E73B /* DressUpView.swift */,
+				A7BCF3F555AFA766C48DDBC5 /* Info.plist */,
+				B6540376543BD19C989DDCD9 /* PhoneApp.swift */,
+				6BC1C911ABA34F1555BDABF9 /* PhoneTeam.swift */,
+			);
+			path = Phone;
+			sourceTree = "<group>";
+		};
 		4D2E3D88A8B85EEC1981F2B8 /* Products */ = {
 			isa = PBXGroup;
 			children = (
+				872B76D85D35CCDCAE046B13 /* TamaPokePhone.app */,
 				8410570235A7B38CBFC21090 /* TamaPokeWatch.app */,
 				F6C5D8AAB2A685CDC97CE42E /* TamaPokeWidget.appex */,
 			);
@@ -197,13 +282,16 @@
 		AAF55D60C7CBCF2766EE3397 /* Game */ = {
 			isa = PBXGroup;
 			children = (
+				9B1F72A4047F4E935327FAF9 /* AccessoryCatalog.swift */,
 				7831F2141AB5A1AF16DE6E5E /* ComplicationBridge.swift */,
 				F98D8169A1406D0673E0CEF0 /* Dex.swift */,
 				86EBCDEE40347E17B04179E5 /* GameDex.swift */,
 				32B85F5D2CB592D7BA8A8F3B /* GameStore.swift */,
 				3DC6BFF0D5B75E824558257C /* Link.swift */,
+				8E60EC30DE71E6D0D80ACB07 /* PairSync.swift */,
 				0750AA8394F8B25A5EA284EC /* PetState.swift */,
 				95CFF2590B8675D3C5F69FBC /* TypeChart.swift */,
+				EC4D3010163DD81A8BCF79FB /* Wardrobe.swift */,
 			);
 			path = Game;
 			sourceTree = "<group>";
@@ -235,6 +323,7 @@
 			children = (
 				73BD0BD8F83E2A5EE7C4382C /* App */,
 				79F639ED56BF621D1FECC303 /* Engine */,
+				47B22F5E56D766AC4660BA17 /* Phone */,
 				71CB4460AEB2F21918169270 /* Resources */,
 				23379A2377C1126D81CFBC5A /* Widget */,
 				4D2E3D88A8B85EEC1981F2B8 /* Products */,
@@ -251,10 +340,10 @@
 			path = shim;
 			sourceTree = "<group>";
 		};
-		"TEMP_AD71460B-77CD-4446-8AE9-44E03F62864E" /* watch */ = {
+		"TEMP_3121A9AD-0ABD-437F-BBCE-E6E8A0A02751" /* watch */ = {
 			isa = PBXGroup;
 			children = (
-				"TEMP_159B23EB-0921-401C-B4CC-A100179EEFE8" /* Config.xcconfig */,
+				"TEMP_1A5946BF-2989-4136-A01B-E039ECBE4853" /* Config.xcconfig */,
 			);
 			path = watch;
 			sourceTree = "<group>";
@@ -299,6 +388,26 @@
 			productReference = F6C5D8AAB2A685CDC97CE42E /* TamaPokeWidget.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		8DCF50FC7B648FED64E67081 /* TamaPokePhone */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F2516483C71D103D56A4027E /* Build configuration list for PBXNativeTarget "TamaPokePhone" */;
+			buildPhases = (
+				5E89E2F3DE96BF5A9FF27201 /* Sources */,
+				702D1C1DCC01C417740F9451 /* Resources */,
+				E6ED7B154B8BD63E64026981 /* Embed Watch Content */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				8A02425E48DAAF4F1BDD7455 /* PBXTargetDependency */,
+			);
+			name = TamaPokePhone;
+			packageProductDependencies = (
+			);
+			productName = TamaPokePhone;
+			productReference = 872B76D85D35CCDCAE046B13 /* TamaPokePhone.app */;
+			productType = "com.apple.product-type.application";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -313,6 +422,10 @@
 						ProvisioningStyle = Automatic;
 					};
 					86B086C23DF53CA4C7590258 = {
+						DevelopmentTeam = "$(TAMAPOKE_TEAM)";
+						ProvisioningStyle = Automatic;
+					};
+					8DCF50FC7B648FED64E67081 = {
 						DevelopmentTeam = "$(TAMAPOKE_TEAM)";
 						ProvisioningStyle = Automatic;
 					};
@@ -333,12 +446,23 @@
 			projectRoot = "";
 			targets = (
 				7AF3B285ED8CA289CB88E04D /* TamaPokeWatch */,
+				8DCF50FC7B648FED64E67081 /* TamaPokePhone */,
 				86B086C23DF53CA4C7590258 /* TamaPokeWidget */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		702D1C1DCC01C417740F9451 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				36C8B4D12EACECF7518E0BB6 /* Assets.xcassets in Resources */,
+				E0D07A9F728F3291DAFC85A3 /* Scenes in Resources */,
+				1CE531BB7421F6E8738D982F /* Sprites in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		7B0BA6C91DB97E39B5DAA1C2 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -361,13 +485,57 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5E89E2F3DE96BF5A9FF27201 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3758E4012BC1330A113B991E /* AccessoryCatalog.swift in Sources */,
+				F9129726ACBC6FC2A9A093E5 /* BathView.swift in Sources */,
+				F14D1F729E72CE15DF5D4529 /* BattleView.swift in Sources */,
+				021D33528A9428F5384AB2E0 /* CareView.swift in Sources */,
+				CC9E46B1AA0F20DCA0F70E76 /* CloseButton.swift in Sources */,
+				963912C4412A0C8A0E35511D /* ComplicationBridge.swift in Sources */,
+				86A13F8F780FA4BCBB7D7DD6 /* Dex.swift in Sources */,
+				1C27432419801CD938A0D064 /* DexView.swift in Sources */,
+				7D12D1968C8D3F556BC5E44D /* Dirt.swift in Sources */,
+				A5F5C3D3338E1A72D4EE2267 /* DressUpView.swift in Sources */,
+				2A9EF150EB41993A857AEF31 /* FetchView.swift in Sources */,
+				8DD36DBE2F266FFEE8622574 /* GameDex.swift in Sources */,
+				A1F819B1EB6405CEC802D1A8 /* GameStore.swift in Sources */,
+				4803EB702340FC698B848F1C /* HomeView.swift in Sources */,
+				8D12C5B230B18C44B396B144 /* Link.swift in Sources */,
+				ACAEC6F0E740404AB6AF09C5 /* PMDSprite.swift in Sources */,
+				0C1B2166799D30E1312ACDFB /* PairSync.swift in Sources */,
+				28DFDF4A9BE570F7BCBAA21D /* ParkView.swift in Sources */,
+				B74FF8AD69E40E6334757338 /* PetStage.swift in Sources */,
+				624F9C0AA251D46D4E0B5FD7 /* PetState.swift in Sources */,
+				5847783EFFAAC02F46FBFE7B /* PettingView.swift in Sources */,
+				86C261EB2BE77035DE355211 /* PhoneApp.swift in Sources */,
+				3680C79A04AD1E5B66A67EA6 /* PhoneTeam.swift in Sources */,
+				F312D1F54DC4256B16DEBDCD /* Preferences.mm in Sources */,
+				627E35BC9507C470E397BECD /* SceneBackground.swift in Sources */,
+				98BA914FC7F26C66BC139ECF /* SpriteLibrary.swift in Sources */,
+				42A7FE86FF9FB9F3E836E270 /* SpriteStore.swift in Sources */,
+				3C0EC1F83662640C5DD55ABF /* StarterView.swift in Sources */,
+				FE4C71544AB251E6CD246495 /* StatusView.swift in Sources */,
+				B5F0CB05B67D53F94C4A5DD3 /* TamaEngine.cpp in Sources */,
+				577CF5C52F2DD97B2F78E9CE /* TamaPokeApp.swift in Sources */,
+				C194748F71CBAE588FFE19DA /* TeamView.swift in Sources */,
+				E0D974FC646E75540F4F703D /* TypeChart.swift in Sources */,
+				C4243BA3E7E92D0F3A579A64 /* Wardrobe.swift in Sources */,
+				83DE24FF6C0376AD49CBBE1C /* pet.cpp in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		75CB1591C02863F7F37597E8 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				FC22F8CF0B599AE4766FDE3B /* AccessoryCatalog.swift in Sources */,
 				7671CB02BE53C3455A05D141 /* BathView.swift in Sources */,
 				4A432F45506D54B200E8060A /* BattleView.swift in Sources */,
 				BA343CB7BD94180D673F78C1 /* CareView.swift in Sources */,
+				FC803A2808764C604793205B /* CloseButton.swift in Sources */,
 				07571D8B51FB4F883AE02429 /* Complication.swift in Sources */,
 				78E442C5556E0E2C2EDD891B /* ComplicationBridge.swift in Sources */,
 				825BF1EE0AC190259B536DBA /* Dex.swift in Sources */,
@@ -379,6 +547,7 @@
 				D4E75030DF85E954A7BCC760 /* HomeView.swift in Sources */,
 				84763A641BDD3E3C85062ED0 /* Link.swift in Sources */,
 				17C6330D586C94FA37EBF449 /* PMDSprite.swift in Sources */,
+				697690EF548D0A0D43575272 /* PairSync.swift in Sources */,
 				D383D8D72D33BF99BC80A518 /* ParkView.swift in Sources */,
 				5092CCC1B1C81BB730B8981C /* PetStage.swift in Sources */,
 				58568B5EAFDEC9EC4F9A0DE0 /* PetState.swift in Sources */,
@@ -393,6 +562,7 @@
 				12BBFDAC94505FF09855712B /* TamaPokeApp.swift in Sources */,
 				F08D7CA01268D5FC1CBDD697 /* TeamView.swift in Sources */,
 				F2DC50E9F5FE676346817B97 /* TypeChart.swift in Sources */,
+				6AF3195F4973EB2BFC64EDBE /* Wardrobe.swift in Sources */,
 				B990672ED00F5B2FB6554139 /* pet.cpp in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -405,9 +575,43 @@
 			target = 86B086C23DF53CA4C7590258 /* TamaPokeWidget */;
 			targetProxy = 2F865809647692A3814943A6 /* PBXContainerItemProxy */;
 		};
+		8A02425E48DAAF4F1BDD7455 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 7AF3B285ED8CA289CB88E04D /* TamaPokeWatch */;
+			targetProxy = 2A18E5608039423087AA465B /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		0F5F94963690A936B2436B7F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "$(TAMAPOKE_TEAM)";
+				GCC_PREPROCESSOR_DEFINITIONS = "$(inherited) TAMAPOKE_NATIONAL_DEX=1 DEBUG=1";
+				GENERATE_INFOPLIST_FILE = YES;
+				HEADER_SEARCH_PATHS = "$(SRCROOT)/Engine/shim";
+				INFOPLIST_FILE = Phone/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = TamaPoke;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(TAMAPOKE_PHONE_BUNDLE_ID)";
+				PRODUCT_NAME = TamaPoke;
+				SDKROOT = iphoneos;
+				SWIFT_OBJC_BRIDGING_HEADER = "Engine/TamaPoke-Bridging-Header.h";
+				TARGETED_DEVICE_FAMILY = 1;
+				USER_HEADER_SEARCH_PATHS = "$(SRCROOT)/Engine $(SRCROOT)/..";
+			};
+			name = Debug;
+		};
 		4536FCF35DE6CFEB4DD378CE /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -427,9 +631,38 @@
 			};
 			name = Debug;
 		};
+		46498122AA6957BD516F4668 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "$(TAMAPOKE_TEAM)";
+				GCC_PREPROCESSOR_DEFINITIONS = "$(inherited) TAMAPOKE_NATIONAL_DEX=1";
+				GENERATE_INFOPLIST_FILE = YES;
+				HEADER_SEARCH_PATHS = "$(SRCROOT)/Engine/shim";
+				INFOPLIST_FILE = Phone/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = TamaPoke;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(TAMAPOKE_PHONE_BUNDLE_ID)";
+				PRODUCT_NAME = TamaPoke;
+				SDKROOT = iphoneos;
+				SWIFT_OBJC_BRIDGING_HEADER = "Engine/TamaPoke-Bridging-Header.h";
+				TARGETED_DEVICE_FAMILY = 1;
+				USER_HEADER_SEARCH_PATHS = "$(SRCROOT)/Engine $(SRCROOT)/..";
+			};
+			name = Release;
+		};
 		5A1BF23BC504BCF44DF53842 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_159B23EB-0921-401C-B4CC-A100179EEFE8" /* Config.xcconfig */;
+			baseConfigurationReference = "TEMP_1A5946BF-2989-4136-A01B-E039ECBE4853" /* Config.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -473,10 +706,10 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = watchos;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 5.0;
@@ -486,7 +719,7 @@
 		};
 		94BA60575B90D321F0EBCE7D /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_159B23EB-0921-401C-B4CC-A100179EEFE8" /* Config.xcconfig */;
+			baseConfigurationReference = "TEMP_1A5946BF-2989-4136-A01B-E039ECBE4853" /* Config.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -536,11 +769,11 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = watchos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
@@ -582,7 +815,8 @@
 				INFOPLIST_KEY_CFBundleDisplayName = TamaPoke;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				INFOPLIST_KEY_WKApplication = YES;
-				INFOPLIST_KEY_WKWatchOnly = YES;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = "$(TAMAPOKE_PHONE_BUNDLE_ID)";
+				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = YES;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(TAMAPOKE_BUNDLE_ID)";
 				PRODUCT_NAME = TamaPoke;
@@ -609,7 +843,8 @@
 				INFOPLIST_KEY_CFBundleDisplayName = TamaPoke;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				INFOPLIST_KEY_WKApplication = YES;
-				INFOPLIST_KEY_WKWatchOnly = YES;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = "$(TAMAPOKE_PHONE_BUNDLE_ID)";
+				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = YES;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(TAMAPOKE_BUNDLE_ID)";
 				PRODUCT_NAME = TamaPoke;
@@ -647,6 +882,15 @@
 			buildConfigurations = (
 				94BA60575B90D321F0EBCE7D /* Debug */,
 				5A1BF23BC504BCF44DF53842 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		F2516483C71D103D56A4027E /* Build configuration list for PBXNativeTarget "TamaPokePhone" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0F5F94963690A936B2436B7F /* Debug */,
+				46498122AA6957BD516F4668 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

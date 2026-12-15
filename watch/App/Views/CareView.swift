@@ -4,17 +4,23 @@ import SwiftUI
 /// battle, BattleView), the bath (scrubbing, BathView), the light and petting (PettingView).
 struct CareView: View {
     @EnvironmentObject var game: GameStore
-    @Binding var tab: RootView.Tab
+    @Binding var tab: AppTab
     @State private var showFood = false
     @State private var game_: MiniGame?
 
     enum MiniGame: Identifiable { case ball, bag, pet, bath; var id: Self { self } }
 
+    #if os(iOS)
+    private static let columns = 3
+    #else
+    private static let columns = 2
+    #endif
+
     var body: some View {
         let s = game.state
         let awake = game.canCare
         ScrollView {
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: Self.columns), spacing: 8) {
                 CareButton(title: "Food", icon: "fork.knife", tint: Palette.bad, enabled: awake) { showFood = true }
                 CareButton(title: "Play", icon: "circle.circle.fill", tint: Color(hex: 0x4F93C4),
                            enabled: awake && s.energy >= 10) { game_ = .ball }
@@ -42,12 +48,15 @@ struct CareView: View {
         .navigationTitle("Care")
         .sheet(isPresented: $showFood) { FoodPicker { tab = .home } }
         .fullScreenCover(item: $game_) { g in
-            switch g {
-            case .ball: FetchView()
-            case .bag: BattleView()
-            case .pet: PettingView()
-            case .bath: BathView()
+            Group {
+                switch g {
+                case .ball: FetchView()
+                case .bag: BattleView()
+                case .pet: PettingView()
+                case .bath: BathView()
+                }
             }
+            .closeButton()
         }
     }
 }

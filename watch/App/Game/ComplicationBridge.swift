@@ -1,3 +1,4 @@
+#if os(watchOS)
 import SwiftUI
 import WidgetKit
 
@@ -116,3 +117,15 @@ final class ComplicationBridge {
         }
     }
 }
+
+#else
+import Foundation
+
+/// The iPhone has no watch-face complication (the watch app keeps its own).
+@MainActor
+final class ComplicationBridge {
+    static let shared = ComplicationBridge()
+    func update(_ state: PetState, name: String) {}
+    func appWillRest() {}
+}
+#endif

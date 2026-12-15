@@ -6,6 +6,12 @@ struct DexView: View {
     @EnvironmentObject var game: GameStore
     @State private var onlyRegistered = false
 
+    #if os(iOS)
+    private static let columns = 5
+    #else
+    private static let columns = 3
+    #endif
+
     var body: some View {
         let s = game.state
         ScrollView {
@@ -14,7 +20,7 @@ struct DexView: View {
                     .font(.title3.bold())
                     .frame(maxWidth: .infinity)
                 Toggle("Raised only", isOn: $onlyRegistered).font(.footnote)
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3), spacing: 4,
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: Self.columns), spacing: 4,
                           pinnedViews: [.sectionHeaders]) {
                     ForEach(Dex.byGeneration, id: \.gen) { group in
                         let list = onlyRegistered ? group.dex.filter(Dex.registered) : group.dex

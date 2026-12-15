@@ -1,6 +1,10 @@
 import SwiftUI
 import UserNotifications
+#if os(watchOS)
 import WatchKit
+#else
+import UIKit
+#endif
 
 /// Owns the game loop around the C++ engine: ticks it while the app is on
 /// screen, applies the time spent away when it comes back (Pet::syncClock, the
@@ -53,7 +57,29 @@ final class GameStore: ObservableObject {
         syncClock()
         refresh()
         startTimer()
+        // one game with the other device (PairSync)
+        let pair = PairSync.shared
+        pair.beforeSnapshot = { [weak self] in
+            self?.syncClock()
+            tp_flush_save()
+        }
+        pair.onApply = { [weak self] in self?.reloadFromStorage() }
+        pair.start()
     }
+
+    /// A game came from the other device and is in storage now: run it.
+    func reloadFromStorage() {
+        guard started else { return }
+        tp_begin()
+        caught = Self.loadCaught()
+        Wardrobe.shared.reload()
+        syncClock()
+        team = []   // so the visitors are read again too
+        refresh()
+    }
+
+    /// Something the player did: the other device gets the game.
+    private func changed() { PairSync.shared.localChange() }
 
     func setActive(_ active: Bool) {
         guard started else { return }
@@ -66,10 +92,13 @@ final class GameStore: ObservableObject {
         } else {
             syncClock()  // persists the clock: the next launch counts only the real gap
             tp_flush_save()
+            PairSync.shared.send()
             tp_set_active(false)
             timer?.invalidate()
             timer = nil
+            #if os(watchOS)
             Reminders.schedule(team: team.map { ($0, name(of: $0)) })
+            #endif
             ComplicationBridge.shared.appWillRest()
         }
     }
@@ -236,6 +265,7 @@ final class GameStore: ObservableObject {
     func recordCatch(species: Int, level: Int, shiny: Bool) {
         caught.append(Catch(id: "catch-" + UUID().uuidString, species: species, level: level, shiny: shiny, at: Date()))
         saveCaught()
+        changed()
         syncIfTeamChanged()   // send it on its way (the team key includes catches)
     }
 
@@ -258,6 +288,9 @@ final class GameStore: ObservableObject {
     private var pendingSync: Task<Void, Never>?
 
     private func syncIfTeamChanged() {
+        #if os(iOS)
+        return   // the watch syncs with the PC by itself; the iPhone when asked (two at once could fetch twice)
+        #endif
         guard LinkConfig.isConfigured, !link.syncing, pendingSync == nil, !team.isEmpty || !caught.isEmpty else { return }
         let key = teamKey
         guard key != syncedKey else { return }
@@ -336,6 +369,7 @@ final class GameStore: ObservableObject {
             link.message = parts.isEmpty ? (quiet ? link.message : "All synced.") : parts.joined(separator: " ")
             syncedKey = teamKey
             failedKey = nil
+            if !arrived.isEmpty || !sent.isEmpty { changed() }   // the team changed: the other device should know
         } catch {
             failedKey = teamKey
             failedAt = Date()
@@ -363,6 +397,7 @@ final class GameStore: ObservableObject {
             guard try await deposit(slot: slot) else { return false }
             link.failed = false
             link.message = "\(n) went to the PC."
+            changed()
             link.lastSync = Date()
             Haptics.play(4)
             return true
@@ -413,12 +448,14 @@ final class GameStore: ObservableObject {
     func select(slot: Int) {
         tp_set_active_slot(Int32(slot))
         refresh()
+        changed()
     }
 
     @discardableResult
     func addToTeam() -> Bool {
         let i = tp_add_slot(UInt32(Date().timeIntervalSince1970))
         refresh()
+        changed()
         if i >= 0 { Haptics.play(4) }
         return i >= 0
     }
@@ -429,6 +466,7 @@ final class GameStore: ObservableObject {
     private func act(_ f: () -> Void) {
         f()
         refresh()
+        changed()
     }
 
     func feedBerry(_ color: Int) { act { tp_feed_berry(UInt8(color)) }; Haptics.play(1) }
@@ -437,6 +475,7 @@ final class GameStore: ObservableObject {
     func trainStrength(_ hits: Int) -> Int {
         let g = tp_train_strength(UInt16(clamping: hits))
         refresh()
+        changed()
         return Int(g)
     }
     func toggleSleep() { act { tp_toggle_sleep() } }
@@ -471,6 +510,20 @@ final class GameStore: ObservableObject {
 
 /// The board's sound effects (audio.h) as wrist taps.
 enum Haptics {
+    #if os(iOS)
+    /// The same sounds as taps on the iPhone.
+    nonisolated static func play(_ sfx: UInt8) {
+        DispatchQueue.main.async {
+            switch sfx {
+            case 0, 1, 2, 3, 8, 9: UIImpactFeedbackGenerator(style: sfx == 2 ? .medium : .light).impactOccurred()
+            case 4, 6: UINotificationFeedbackGenerator().notificationOccurred(.success)
+            case 5: UINotificationFeedbackGenerator().notificationOccurred(.warning)
+            case 7: UINotificationFeedbackGenerator().notificationOccurred(.error)
+            default: break
+            }
+        }
+    }
+    #else
     nonisolated static func play(_ sfx: UInt8) {
         let type: WKHapticType
         switch sfx {
@@ -488,6 +541,7 @@ enum Haptics {
             DispatchQueue.main.async { WKInterfaceDevice.current().play(type) }
         }
     }
+    #endif
 }
 
 /// Local notifications while the app is closed: the board beeps on screen; a

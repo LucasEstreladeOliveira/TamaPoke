@@ -5,7 +5,9 @@ A watchOS build of TamaPoke. It runs **the same game logic as the board**
 Pokémon that has a sprite in [PMD SpriteCollab](https://sprites.pmdcollab.org/)**:
 964 species across all nine generations (shinies included), not just the 151.
 
-Standalone watch app (no iPhone app needed). watchOS 10 or later.
+Runs on its own on the watch (watchOS 10 or later). There's also an **iPhone app**
+(iOS 17 or later) that plays the same game with more room, and has a dressing room:
+see [iPhone app](#iphone-app).
 
 ## Install on your watch
 
@@ -16,8 +18,9 @@ Standalone watch app (no iPhone app needed). watchOS 10 or later.
 2. Download the bundled sprites (they aren't in the repo, see `CREDITS.md`):
    `python3 tools/fetch_watch_sprites.py`. Then open `watch/TamaPokeWatch.xcodeproj`.
 3. Signing: create `watch/Signing.xcconfig` (gitignored) with
-   `TAMAPOKE_TEAM = <your Team ID>` and `TAMAPOKE_BUNDLE_ID = <something unique>`
-   (e.g. `com.yourname.tamapoke.watch`).
+   `TAMAPOKE_TEAM = <your Team ID>`, `TAMAPOKE_BUNDLE_ID = <something unique>`
+   (e.g. `com.yourname.tamapoke.watch`) and `TAMAPOKE_PHONE_BUNDLE_ID` for the
+   iPhone app: the watch ID without its last part (`com.yourname.tamapoke`).
    Or pick your team in *Signing & Capabilities*. A free Apple ID works: the app
    then has to be reinstalled every 7 days.
 4. Turn on **Developer Mode** on the watch (Settings > Privacy & Security), with
@@ -88,6 +91,26 @@ fetched (about 60–80 KB a species). Bulbasaur, Charmander, Squirtle, Pikachu,
 Pichu and Eevee (plus their shinies) ship inside the app, so the first run works
 without a connection. Downloaded sprites can be cleared on the Status page.
 
+## iPhone app
+
+The `TamaPokePhone` scheme builds the iPhone app with the watch app inside it:
+run it on the iPhone and the watch app installs from it too (or keep installing
+the watch app on its own, as above).
+
+- **One game on both.** The first time it opens, the iPhone app waits for your
+  watch's game (open TamaPoke on the watch) and takes it over. After that, whatever
+  you do on either one goes to the other (WatchConnectivity): the one you played on
+  last wins. Without a watch, "Start a new game on this iPhone" plays on the phone alone.
+- **Everything from the watch:** Home with all care actions and minigames, the
+  Park, the Pokédex, team, stats, medals and syncing with TamaPoke Link.
+- **Dress Up:** a dressing room with 25 accessories (hats, glasses, bows, held
+  items, balloons…). Tap one to put it where it goes, or drag it onto your Pokémon.
+  Drag to move, pinch and twist to size and turn it, flip it, put it behind, take it
+  off by dragging it away; undo. **OK!** keeps the outfit. Each Pokémon has its own,
+  and it's worn on the home screen and in the Park, on the watch too.
+
+The reminders and the automatic PC sync stay on the watch.
+
 ## How it's built
 
 | Path | What |
@@ -99,6 +122,9 @@ without a connection. Downloaded sprites can be cleared on the Status page.
 | `App/Sprites/` | AnimData.xml + sheet decoding, download/cache, thumbnails |
 | `App/Game/` | game loop, haptics, reminders, Pokédex helpers |
 | `App/Views/` | SwiftUI screens and minigames |
+| `App/Game/PairSync.swift` | the game handed between iPhone and watch |
+| `App/Game/Wardrobe.swift`, `AccessoryCatalog.swift` | outfits and the accessories' pixel art |
+| `Phone/` | the iPhone app: tabs, team, the dressing room |
 | `Resources/Sprites/` | bundled starter sprites (`../tools/fetch_watch_sprites.py`) |
 | `Resources/Scenes/` | pixel-art habitats, 6 biomes × day/dusk/night + drifting clouds (`../tools/make_watch_scenes.py`) |
 | `Resources/Assets.xcassets/AppIcon.appiconset/` | the pixel-art app icon (`../tools/make_watch_icon.py`) |

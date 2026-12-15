@@ -4,6 +4,8 @@ import SwiftUI
 struct PetStage: View {
     let state: PetState
     var groundLine: CGFloat = 0.74
+    /// What it's wearing (the iPhone's dressing room).
+    var outfit: [PlacedAccessory] = []
     @EnvironmentObject var sprites: SpriteLibrary
     @Environment(\.isLuminanceReduced) private var dimmed
 
@@ -96,6 +98,11 @@ struct PetStage: View {
             let cy = gy - (CGFloat(anim.footRow) - anim.size.height / 2) * scale
             let headY = gy - CGFloat(idle.footRow - idle.topRow) * scale
             let img = Image(decorative: frame, scale: 1).resizable().interpolation(.none)
+            let dressed = !outfit.isEmpty && !p.silhouette && p.action != .sleep && !state.evolving
+            let centre = CGPoint(x: size.width / 2 + p.x, y: cy)
+            if dressed {
+                OutfitLayer(items: outfit.filter(\.behind), k: scale, centre: centre).opacity(p.opacity)
+            }
             Group {
                 if p.silhouette {
                     img.renderingMode(.template).foregroundStyle(.white)
@@ -107,6 +114,10 @@ struct PetStage: View {
             .dirt(p.silhouette ? 0 : state.dirt, frame: frame, idle: idle, seed: p.dex)
             .position(x: size.width / 2 + p.x, y: cy)
             .opacity(p.opacity)
+            // dressed, except asleep (lying down) and while it changes form
+            if dressed {
+                OutfitLayer(items: outfit.filter { !$0.behind }, k: scale, centre: centre).opacity(p.opacity)
+            }
             effects(t: t, x: size.width / 2 + p.x, headY: headY)
         } else if sprites.hasFailed(p.dex, shiny: state.shiny) {
             VStack(spacing: 2) {

@@ -7,6 +7,7 @@ import SwiftUI
 /// to pet it (or to crack the egg); hold it to release it.
 struct HomeView: View {
     @EnvironmentObject var game: GameStore
+    @ObservedObject private var wardrobe = Wardrobe.shared
     @State private var dialog: Dialog?
     @State private var page: Int?
 
@@ -82,7 +83,7 @@ struct HomeView: View {
         return TimelineView(.periodic(from: .now, by: 60)) { tl in
             ZStack {
                 SceneBackground(biome: s.isEgg ? 0 : Dex.biome(Int(s.species)), date: tl.date, lightsOff: s.sleeping)
-                PetStage(state: s)
+                PetStage(state: s, outfit: game.outfit(slot: i))
                     .contentShape(Rectangle())
                     .onTapGesture {
                         guard active else { return }

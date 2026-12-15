@@ -8,6 +8,7 @@ struct ParkView: View {
     @EnvironmentObject var game: GameStore
     @Environment(\.isLuminanceReduced) private var dimmed
     @StateObject private var park = Park()
+    @ObservedObject private var wardrobe = Wardrobe.shared
 
     var body: some View {
         GeometryReader { geo in
@@ -68,11 +69,17 @@ struct ParkView: View {
             let centreY = feet.y - (CGFloat(idle.footRow) - idle.size.height / 2) * k
             // every frame shares the centre: the top of what's drawn now (lying down is lower)
             bodyTop = centreY + (CGFloat(anim.topRow) - anim.size.height / 2) * k
-            figure = AnyView(
+            // dressed as in the dressing room (not while lying asleep)
+            let outfit = s.sleeping ? [] : game.outfit(slot: s.id)
+            let centre = CGPoint(x: feet.x, y: centreY)
+            figure = AnyView(ZStack {
+                OutfitLayer(items: outfit.filter(\.behind), k: k, centre: centre)
                 Image(decorative: anim.frame(at: s.t), scale: 1)
                     .resizable().interpolation(.none)
                     .frame(width: anim.size.width * k, height: anim.size.height * k)
-                    .position(x: feet.x, y: centreY))
+                    .position(centre)
+                OutfitLayer(items: outfit.filter { !$0.behind }, k: k, centre: centre)
+            })
         } else {
             let w = 30 * sc * 1.6, h = 36 * sc * 1.6
             let wobble = sin(now.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 600) * 2 + Double(s.id)) * 4

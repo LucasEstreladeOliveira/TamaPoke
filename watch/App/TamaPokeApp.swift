@@ -1,5 +1,10 @@
 import SwiftUI
 
+/// The watch's vertical pages (the iPhone has its own tabs, Phone/PhoneApp.swift).
+enum AppTab: String, Hashable { case home, care, status, dex }
+
+#if os(watchOS)
+
 @main
 struct TamaPokeApp: App {
     @StateObject private var game = GameStore.shared
@@ -23,7 +28,7 @@ struct RootView: View {
     @EnvironmentObject var game: GameStore
     @State private var tab: Tab = RootView.initialTab
 
-    enum Tab: String, Hashable { case home, care, status, dex }
+    typealias Tab = AppTab
 
     /// Debug builds accept `-tab care|status|dex` (screenshots from the simulator).
     private static var initialTab: Tab {
@@ -113,4 +118,6 @@ struct ComplicationGallery: View {
         .onAppear { game.start() }
     }
 }
+#endif
+
 #endif
