@@ -46,6 +46,9 @@ struct RootView: View {
             PettingView()  // screenshots and UI tests of petting
         } else if ProcessInfo.processInfo.arguments.contains("-bath") {
             BathView()  // screenshots and UI tests of the bath
+        } else if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-dexdetail"),
+                  i + 1 < ProcessInfo.processInfo.arguments.count, let d = Int(ProcessInfo.processInfo.arguments[i + 1]) {
+            NavigationStack { DexDetail(dex: d) }  // screenshots of a Pokédex entry
         } else {
             pages
         }

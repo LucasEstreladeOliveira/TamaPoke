@@ -889,6 +889,28 @@ def ds_map(region):
     return open(path, 'rb').read()
 
 
+def watch_dex(have):
+    """The Pokédex for the watch, compact: names and types of every entry, the
+    evolution links (with what each takes) and where to find each one, without
+    repeats. The watch keeps it; `have` is the version it has (then only that)."""
+    d = dex_data()
+    version = int(d.get('fetched', 0))
+    if have == version:
+        return {'version': version, 'same': True}
+    where = {}
+    for k, rows in d['where'].items():
+        seen, out = set(), []
+        for r in rows:
+            row = [r['place'], r['detail'], r.get('phase', ''), r.get('kind', ''), r.get('note', '')]
+            if tuple(row) not in seen:
+                seen.add(tuple(row))
+                out.append(row)
+        where[k] = out
+    return {'version': version, 'source': d.get('source', ''), 'types': d['types'],
+            'mons': [[m['k'], m['d'], m['n'], m['t']] for m in d['mons']],
+            'edges': d['edges'], 'where': where}
+
+
 def dex_warm():
     """Read the docs and draw the maps in the background, so the DSi doesn't wait for them."""
     for job in (dex_data, lambda: ds_map('U'), lambda: ds_map('J')):
@@ -1139,6 +1161,11 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith('/api/watch/'):
             if not secrets.compare_digest(self.headers.get('X-TamaPoke-Token', ''), STATE.token):
                 return self._send(401, {'error': 'wrong token: rebuild the watch app after --watch-config'})
+            if path == '/api/watch/dex':   # may read the docs the first time: outside the state lock
+                try:
+                    return self._send(200, watch_dex(self._json().get('have')))
+                except ApiError as e:
+                    return self._send(e.status, {'error': str(e)})
             routes = {'/api/watch/sync': self.watch_sync, '/api/watch/ack': self.watch_ack,
                       '/api/watch/deposit': self.watch_deposit}
         else:

@@ -83,6 +83,11 @@ enum LinkClient {
     }()
 
     static func post<B: Encodable, R: Decodable>(_ path: String, _ body: B, as: R.Type) async throws -> R {
+        try JSONDecoder().decode(R.self, from: try await postData(path, body))
+    }
+
+    /// The reply's raw bytes (to keep them, as the game Pokédex does).
+    static func postData<B: Encodable>(_ path: String, _ body: B) async throws -> Data {
         guard LinkConfig.isConfigured else { throw LinkError.notConfigured }
         let data = try JSONEncoder().encode(body)
         for base in LinkConfig.bases {
@@ -104,7 +109,7 @@ enum LinkClient {
                 let msg = (try? JSONDecoder().decode([String: String].self, from: reply.0))?["error"]
                 throw LinkError.refused(msg ?? "The Mac said no (\(status)).")
             }
-            return try JSONDecoder().decode(R.self, from: reply.0)
+            return reply.0
         }
         throw LinkError.unreachable
     }
