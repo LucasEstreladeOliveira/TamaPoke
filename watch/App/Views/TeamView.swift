@@ -10,20 +10,20 @@ struct TeamCard: View {
     var body: some View {
         let l = game.link
         VStack(spacing: 5) {
-            HStack {
-                Text("Team \(game.team.count)/\(GameStore.maxTeam)")
-                    .font(.system(size: 14, weight: .semibold, design: .rounded))
-                Spacer(minLength: 4)
+            HStack(spacing: 4) {
+                BWBand(title: "Team \(game.team.count)/\(GameStore.maxTeam)")
                 // the whole team out together (ParkView)
                 Button {
                     showPark = true
                 } label: {
-                    Label("Park", systemImage: "tree.fill")
-                        .font(.system(size: 13, weight: .semibold))
-                        .padding(.horizontal, 9).frame(height: 26)
-                        .background(Color(hex: 0x58B868).opacity(0.85), in: Capsule())
+                    HStack(spacing: 3) {
+                        Image(systemName: "tree.fill").font(.system(size: 11, weight: .bold))
+                        Text("Park").font(.bw(12))
+                    }
+                    .padding(.horizontal, 7).frame(height: 24)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(BWButtonStyle(radius: 8))
+                .fixedSize()
                 .disabled(game.team.isEmpty)
             }
             if game.team.count < GameStore.maxTeam {
@@ -50,7 +50,7 @@ struct TeamCard: View {
             .buttonStyle(CardButton())
             .disabled(!game.linkConfigured || l.syncing)
             footer
-                .font(.system(size: 11))
+                .font(.bw(11, .medium))
                 .multilineTextAlignment(.center)
                 .lineLimit(3)
                 .fixedSize(horizontal: false, vertical: true)
@@ -59,7 +59,7 @@ struct TeamCard: View {
         .padding(.bottom, inset.bottom + 9)
         .padding(.horizontal, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(hex: 0x15181F))
+        .background(BWBackground())
         .fullScreenCover(isPresented: $showPark) { ParkView().closeButton() }
     }
 
@@ -80,16 +80,17 @@ struct TeamCard: View {
     }
 }
 
-/// A compact pill, so both buttons and the status line fit on a 40 mm watch.
+/// A compact menu button, so both buttons and the status line fit on a 40 mm watch.
 private struct CardButton: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 14, weight: .medium))
+            .font(.bw(14))
             .lineLimit(1)
             .frame(maxWidth: .infinity, minHeight: 34)
-            .background(.white.opacity(configuration.isPressed ? 0.26 : 0.15), in: Capsule())
+            .bwText()
+            .bwPanel(selected: configuration.isPressed, radius: 10)
             .opacity(enabled ? 1 : 0.45)
     }
 }
@@ -106,13 +107,12 @@ struct SendToPCSheet: View {
         let name = game.name(of: s)
         let fromSave = game.visitor(at: slot) != nil
         ScrollView {
-            VStack(spacing: 8) {
-                Text("Send \(name) to the PC?").font(.headline).multilineTextAlignment(.center)
-                Text(fromSave ? "It goes back to your save, with the levels and evolutions it gained here."
-                              : "It joins your game save as a new Pokémon, with you as its trainer. It leaves the watch.")
-                    .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            VStack(spacing: BW.compact ? 8 : 12) {
+                BWMessage(text: "Send \(name) to the PC?\n" +
+                          (fromSave ? "It goes back to your save, with the levels and evolutions it gained here."
+                                    : "It joins your game save as a new Pokémon, with you as its trainer. It leaves the watch."))
                 if let m = game.link.message, game.link.failed, !sending {
-                    Text(m).font(.footnote).foregroundStyle(Color(hex: 0xF0705F)).multilineTextAlignment(.center)
+                    Text(m).font(.bw(12, .medium)).foregroundStyle(Color(hex: 0xF08070)).multilineTextAlignment(.center)
                 }
                 Button {
                     sending = true
@@ -122,12 +122,29 @@ struct SendToPCSheet: View {
                         if ok { dismiss() }
                     }
                 } label: {
-                    if sending { ProgressView() } else { Text("Send") }
+                    HStack(spacing: 8) {
+                        BWIcon(systemName: "arrow.up.forward.app", tint: BW.blue, size: BW.compact ? 22 : 28)
+                        if sending { ProgressView() } else { Text("Send").font(.bw(BW.compact ? 14 : 17)) }
+                        Spacer()
+                    }
+                    .padding(.horizontal, 10).frame(minHeight: BW.compact ? 38 : 48)
                 }
-                .tint(Color(hex: 0x4F93C4))
+                .buttonStyle(BWButtonStyle())
                 .disabled(sending)
-                Button("Not now") { dismiss() }
+                Button {
+                    dismiss()
+                } label: {
+                    HStack(spacing: 8) {
+                        BWIcon(systemName: "xmark", tint: Color(hex: 0x7A7F90), size: BW.compact ? 22 : 28)
+                        Text("Not now").font(.bw(BW.compact ? 14 : 17))
+                        Spacer()
+                    }
+                    .padding(.horizontal, 10).frame(minHeight: BW.compact ? 38 : 48)
+                }
+                .buttonStyle(BWButtonStyle())
             }
+            .padding(BW.compact ? 2 : 18)
         }
+        .background(BWBackground())
     }
 }

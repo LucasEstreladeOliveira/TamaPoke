@@ -187,17 +187,13 @@ struct BathView: View {
     private func hud(size: CGSize, now: Date) -> some View {
         VStack(spacing: 6) {
             HStack(spacing: 5) {
-                Image(systemName: "bubbles.and.sparkles.fill").font(.system(size: 12))
-                    .shadow(color: .black.opacity(0.6), radius: 0, x: 1, y: 1)
-                Capsule().fill(.black.opacity(0.45))
-                    .overlay(alignment: .leading) {
-                        GeometryReader { g in
-                            Capsule().fill(.white).frame(width: g.size.width * progress)
-                        }
-                    }
-                    .overlay(Capsule().stroke(.black.opacity(0.5), lineWidth: 1))
-                    .frame(width: 70, height: 7)
+                Image(systemName: "bubbles.and.sparkles.fill").font(.system(size: BW.compact ? 11 : 14, weight: .bold))
+                    .bwText(.dark)
+                BWBar(label: "CLEAN", value: progress, color: Color(hex: 0x50C8E0))
+                    .frame(width: BW.compact ? 96 : 150)
             }
+            .padding(.horizontal, 8).padding(.vertical, 4)
+            .bwPanel(.dark, radius: 9)
             .padding(.top, size.height * 0.13)
             #if DEBUG
             .accessibilityElement()
@@ -206,20 +202,22 @@ struct BathView: View {
             #endif
             if let cleanAt, now.timeIntervalSince(cleanAt) > 1.1 {
                 Text("Squeaky clean! ✨")
-                    .font(.system(size: 14, weight: .bold, design: .rounded))
-                    .padding(.horizontal, 10).padding(.vertical, 4)
-                    .background(.black.opacity(0.55), in: Capsule())
+                    .font(.bw(BW.compact ? 14 : 17))
+                    .bwText()
+                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    .bwPanel(radius: 10)
             } else if scrubbed == 0 {
                 Text("Scrub \(game.displayName)")
-                    .font(.system(size: 12, weight: .semibold, design: .rounded))
-                    .padding(.horizontal, 8).padding(.vertical, 3)
-                    .background(.black.opacity(0.5), in: Capsule())
+                    .font(.bw(BW.compact ? 12 : 15, .semibold))
+                    .bwText()
+                    .padding(.horizontal, 9).padding(.vertical, 4)
+                    .bwPanel(radius: 9)
             }
             Spacer()
-            Button("Done") { dismiss() }
-                .buttonStyle(.borderedProminent)
-                .tint(cleanAt == nil ? .gray.opacity(0.7) : Color(hex: 0x4FB4C4))
-                .controlSize(.mini)
+            Button { dismiss() } label: {
+                MiniCommand(title: "Done", tint: cleanAt == nil ? BW.faint : Color(hex: 0x3FAFC0))
+            }
+            .buttonStyle(BWButtonStyle())
                 .frame(width: 90)
                 .padding(.bottom, size.height * 0.02)
         }

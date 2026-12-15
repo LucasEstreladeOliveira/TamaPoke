@@ -23,9 +23,7 @@ struct ParkView: View {
                     if park.loading && snaps.isEmpty {
                         ProgressView()
                     } else if !park.loading && snaps.isEmpty {
-                        Text("Your team's sprites aren't downloaded yet.")
-                            .font(.footnote).multilineTextAlignment(.center).padding()
-                            .background(.black.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
+                        BWMessage(text: "Your team's sprites aren't downloaded yet.").padding()
                     }
                 }
                 .frame(width: size.width, height: size.height)
@@ -116,14 +114,12 @@ struct ParkView: View {
             if s.showName {
                 HStack(spacing: 3) {
                     if s.state.shiny && !s.state.isEgg { Image(systemName: "sparkles").foregroundStyle(.yellow) }
-                    Text(game.name(of: s.state)).fontWeight(.semibold)
-                    if !s.state.isEgg { Text("Lv \(s.state.level)").foregroundStyle(.secondary) }
+                    Text(game.name(of: s.state)).font(.bw(BW.compact ? 11 : 14)).bwText(.dark)
+                    if !s.state.isEgg { BWTag(text: "Lv\(s.state.level)") }
                 }
-                .font(.system(size: 11))
                 .lineLimit(1).fixedSize()
-                .padding(.horizontal, 6).padding(.vertical, 1)
-                .background(.black.opacity(0.55), in: Capsule())
-                .foregroundStyle(.white)
+                .padding(.horizontal, 7).padding(.vertical, 2)
+                .bwPanel(.dark, radius: 7)
                 .position(x: min(max(feet.x, 50), f.size.width - 50), y: feet.y + 10)
             }
         }

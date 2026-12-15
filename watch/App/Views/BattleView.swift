@@ -206,26 +206,24 @@ struct BattleView: View {
     private func overlay(size: CGSize, now: Date) -> some View {
         switch battle.phase {
         case .searching:
-            VStack(spacing: 6) {
-                ProgressView()
-                Text("Looking for wild Pokémon…").font(.footnote)
+            HStack(spacing: 8) {
+                ProgressView().tint(BW.ink)
+                Text("Looking for wild Pokémon…").font(.bw(BW.compact ? 13 : 16, .semibold))
             }
+            .bwText()
             .padding(10)
-            .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 12))
+            .bwPanel()
         case .intro:
             if let foe = battle.foe {
                 VStack(spacing: 6) {
-                    Text("A wild \(foe.shiny ? "shiny " : "")\(foe.name) appeared!")
-                        .font(.system(size: 14, weight: .bold, design: .rounded))
-                        .multilineTextAlignment(.center)
+                    BWMessage(text: "A wild \(foe.shiny ? "shiny " : "")\(foe.name) appeared!", more: true)
                     HStack(spacing: 6) {
-                        Button("Run") { dismiss() }.tint(.gray)
-                        Button("Fight") { battle.fight(now: .now) }.tint(Color(hex: 0xE8503A))
+                        Button { battle.fight(now: .now) } label: { command("Fight", tint: BW.red) }
+                            .buttonStyle(BWButtonStyle())
+                        Button { dismiss() } label: { command("Run", tint: BW.blue) }
+                            .buttonStyle(BWButtonStyle())
                     }
-                    .buttonStyle(.borderedProminent)
                 }
-                .padding(8)
-                .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 12))
                 .frame(maxHeight: .infinity, alignment: .bottom)
                 .padding(.horizontal, 8)
                 .padding(.bottom, 10)
@@ -234,10 +232,12 @@ struct BattleView: View {
             hud(size: size, now: now)
             if let m = battle.catchMessage(now: now) {
                 Text(m)
-                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .font(.bw(BW.compact ? 13 : 16))
                     .multilineTextAlignment(.center)
+                    .bwText()
                     .padding(.horizontal, 10).padding(.vertical, 5)
-                    .background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 10))
+                    .bwPanel(radius: 10)
+                    .fixedSize()
                     .position(x: size.width / 2, y: size.height * 0.66)   // below the ball, clear of its stars
             }
             if let r = battle.result, now.timeIntervalSince(r.at) > 1.1 {
@@ -268,9 +268,11 @@ struct BattleView: View {
             }
             if battle.phase == .fight, let since = battle.fightSince, now.timeIntervalSince(since) < 2.5 {
                 Text("Tap: tackle · Swipe: dodge")
-                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .font(.bw(BW.compact ? 11 : 14, .semibold))
+                    .bwText(.dark)
                     .padding(.horizontal, 8).padding(.vertical, 3)
-                    .background(.black.opacity(0.55), in: Capsule())
+                    .bwPanel(.dark, radius: 8)
+                    .fixedSize()
                     .position(x: size.width / 2, y: size.height * 0.64)
             }
             Color.red.opacity(battle.hurtFlash(now: now) * 0.35).allowsHitTesting(false)
@@ -280,30 +282,25 @@ struct BattleView: View {
 
     private func statBox(name: String, level: Int, hp: Double, maxHP: Double, showNumbers: Bool) -> some View {
         let f = max(0, min(1, hp / maxHP))
-        let color = f > 0.5 ? Color(hex: 0x58C858) : f > 0.2 ? Color(hex: 0xF0C030) : Color(hex: 0xE8503A)
-        return VStack(alignment: .leading, spacing: 2) {
+        return VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 4) {
                 Text(name).lineLimit(1).minimumScaleFactor(0.7)
                 Spacer(minLength: 2)
-                Text("Lv\(level)").foregroundStyle(.secondary)
+                BWTag(text: "Lv\(level)")
             }
-            .font(.system(size: 11, weight: .bold, design: .rounded))
-            Capsule().fill(.black.opacity(0.5))
-                .overlay(alignment: .leading) {
-                    GeometryReader { g in Capsule().fill(color).frame(width: g.size.width * f) }
-                }
-                .frame(height: 5)
-                .animation(.easeOut(duration: 0.3), value: f)
+            .font(.bw(BW.compact ? 11 : 14))
+            .bwText(.dark)
+            BWBar(label: "HP", value: f)
             if showNumbers {
                 Text("\(Int(max(0, hp).rounded(.up)))/\(Int(maxHP))")
-                    .font(.system(size: 9, weight: .semibold, design: .rounded).monospacedDigit())
-                    .foregroundStyle(.secondary)
+                    .font(.bw(BW.compact ? 9 : 12, .heavy).monospacedDigit())
+                    .bwText(.dark)
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
-        .frame(width: 96)
-        .padding(.horizontal, 6).padding(.vertical, 4)
-        .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 8))
+        .frame(width: BW.compact ? 100 : 160)
+        .padding(.horizontal, 7).padding(.vertical, 5)
+        .bwPanel(.dark, radius: 8)
     }
 
     /// The special attack: fills with every tackle; tap it when full.
@@ -357,26 +354,42 @@ struct BattleView: View {
 
     private func resultCard(_ r: Battle.Result) -> some View {
         VStack(spacing: 6) {
-            Text(r.title)
-                .font(.system(size: 15, weight: .bold, design: .rounded))
-                .multilineTextAlignment(.center)
-            if let note = r.note {
-                Text(note).font(.footnote).multilineTextAlignment(.center)
+            VStack(spacing: 4) {
+                Text(r.title)
+                    .font(.bw(BW.compact ? 15 : 19))
+                    .multilineTextAlignment(.center)
+                if let note = r.note {
+                    Text(note).font(.bw(BW.compact ? 12 : 14, .medium)).multilineTextAlignment(.center)
+                }
+                Text(r.gain > 0 ? "STRENGTH +\(r.gain)" : r.maxed ? "STRENGTH is maxed out" : "Not enough hits to train")
+                    .font(.bw(BW.compact ? 11 : 13, .heavy)).foregroundStyle(r.gain > 0 ? BW.red : BW.faint)
             }
-            Text(r.gain > 0 ? "STRENGTH +\(r.gain)" : r.maxed ? "STRENGTH is maxed out" : "Not enough hits to train")
-                .font(.footnote).foregroundStyle(.secondary)
+            .bwText()
+            .padding(10)
+            .frame(maxWidth: .infinity)
+            .bwPanel()
             HStack(spacing: 6) {
-                Button("Done") { dismiss() }
+                Button { dismiss() } label: { command("Done", tint: BW.blue) }
+                    .buttonStyle(BWButtonStyle())
                 if game.canCare && game.state.energy >= 10 {
-                    Button("Again") { Task { await battle.start(game: game) } }
-                        .tint(Color(hex: 0xE8503A))
+                    Button { Task { await battle.start(game: game) } } label: { command("Again", tint: BW.red) }
+                        .buttonStyle(BWButtonStyle())
                 }
             }
-            .buttonStyle(.borderedProminent)
         }
-        .padding(10)
-        .background(.black.opacity(0.7), in: RoundedRectangle(cornerRadius: 12))
         .padding(.horizontal, 8)
+    }
+
+    /// A battle command button: a coloured stripe on the left, its name.
+    private func command(_ title: String, tint: Color) -> some View {
+        HStack(spacing: 6) {
+            RoundedRectangle(cornerRadius: 2).fill(tint).frame(width: 5, height: BW.compact ? 18 : 24)
+            Text(title).font(.bw(BW.compact ? 14 : 17))
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, BW.compact ? 6 : 10)
+        .padding(.horizontal, 8)
+        .frame(maxWidth: .infinity)
     }
 }
 

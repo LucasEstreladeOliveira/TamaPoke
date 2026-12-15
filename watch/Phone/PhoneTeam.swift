@@ -1,79 +1,95 @@
 import SwiftUI
 
-/// The team at a glance: pick who you look after, a new egg, TamaPoke Link and
-/// the link with the watch.
+/// The team as a party screen: a card per Pokémon (tap to look after it), a new
+/// egg, TamaPoke Link and the link with the watch.
 struct PhoneTeam: View {
     @EnvironmentObject var game: GameStore
     @EnvironmentObject var sprites: SpriteLibrary
     @EnvironmentObject var pair: PairSync
 
     var body: some View {
-        List {
-            Section {
-                ForEach(Array(game.team.enumerated()), id: \.offset) { i, s0 in
-                    let s = i == game.activeSlot ? game.state : s0
-                    Button { game.select(slot: i) } label: { row(s, slot: i) }
-                        .buttonStyle(.plain)
+        ScrollView {
+            VStack(spacing: 14) {
+                VStack(spacing: 8) {
+                    BWBand(title: "Team \(game.team.count)/\(GameStore.maxTeam)", icon: "person.3.fill")
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                        ForEach(Array(game.team.enumerated()), id: \.offset) { i, s0 in
+                            let s = i == game.activeSlot ? game.state : s0
+                            Button { game.select(slot: i) } label: { card(s, slot: i) }
+                                .buttonStyle(.plain)
+                        }
+                        if game.team.count < GameStore.maxTeam {
+                            Button {
+                                game.addToTeam()
+                            } label: {
+                                VStack(spacing: 6) {
+                                    BWIcon(systemName: "plus", tint: BW.green, size: 30)
+                                    Text("New egg").font(.bw(14))
+                                }
+                                .frame(maxWidth: .infinity, minHeight: 96)
+                            }
+                            .buttonStyle(BWButtonStyle(tone: .dark))
+                            .disabled(!game.canAddToTeam)
+                        }
+                    }
+                    BWMessage(text: game.team.count < GameStore.maxTeam && !game.canAddToTeam
+                              ? "Hatch your first partner before adding eggs."
+                              : "The one you pick is the one you look after, here and on the watch.")
                 }
-                if game.team.count < GameStore.maxTeam {
+
+                VStack(spacing: 8) {
+                    BWBand(title: game.displayName, icon: "chart.bar.fill", tint: BW.blue)
+                    NavigationLink { StatusView() } label: {
+                        menuRow("Stats, medals and name", icon: "list.bullet.rectangle.fill", tint: BW.blue)
+                    }
+                    .buttonStyle(BWButtonStyle())
+                }
+
+                VStack(spacing: 8) {
+                    BWBand(title: "TamaPoke Link", icon: "desktopcomputer", tint: Color(hex: 0x7A7F90))
                     Button {
-                        game.addToTeam()
+                        Task { await game.syncWithPC() }
                     } label: {
-                        Label("New egg", systemImage: "plus.circle.fill")
+                        menuRow("Sync with PC", icon: "arrow.triangle.2.circlepath", tint: BW.green, busy: game.link.syncing)
                     }
-                    .disabled(!game.canAddToTeam)
+                    .buttonStyle(BWButtonStyle())
+                    .disabled(!game.linkConfigured || game.link.syncing)
+                    BWMessage(text: linkText)
                 }
-            } header: {
-                Text("Team \(game.team.count)/\(GameStore.maxTeam)")
-            } footer: {
-                Text("The one you pick is the one you look after, here and on the watch.")
-            }
 
-            Section("This Pokémon") {
-                NavigationLink { StatusView() } label: { Label("Stats, medals and name", systemImage: "chart.bar.fill") }
-            }
-
-            Section {
-                Button {
-                    Task { await game.syncWithPC() }
-                } label: {
-                    HStack {
-                        Label("Sync with PC", systemImage: "arrow.triangle.2.circlepath")
+                VStack(spacing: 8) {
+                    BWBand(title: "Apple Watch", icon: "applewatch", tint: Color(hex: 0x7A7F90))
+                    HStack(spacing: 10) {
+                        BWIcon(systemName: pair.counterpartInstalled ? "applewatch" : "applewatch.slash",
+                               tint: pair.counterpartInstalled ? BW.green : Color(hex: 0x7A7F90), size: 34)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(pair.counterpartInstalled ? "Linked with your watch" : "No watch app").font(.bw(16))
+                            Text(watchDetail).font(.bw(12, .medium)).foregroundStyle(BW.faint).shadow(radius: 0)
+                        }
                         Spacer()
-                        if game.link.syncing { ProgressView() }
                     }
+                    .bwText()
+                    .padding(12)
+                    .bwPanel()
+                    Text("Whatever you do on either one shows up on the other: the last one you played on is kept.")
+                        .font(.bw(12, .medium)).foregroundStyle(BW.faint)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 4)
                 }
-                .disabled(!game.linkConfigured || game.link.syncing)
-                if let m = game.link.message {
-                    Text(m).font(.footnote).foregroundStyle(game.link.failed ? Color(hex: 0xF0705F) : .secondary)
-                }
-                if !game.caught.isEmpty {
-                    Text("\(game.caught.count) caught Pokémon waiting to go to the PC.")
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
-            } header: {
-                Text("TamaPoke Link")
-            } footer: {
-                Text(game.linkConfigured ? "Trade with your game save through TamaPoke Link on your Mac."
-                                         : "Run TamaPoke Link on your Mac to trade with your game save.")
             }
-
-            Section {
-                HStack {
-                    Image(systemName: pair.counterpartInstalled ? "applewatch" : "applewatch.slash")
-                        .foregroundStyle(pair.counterpartInstalled ? Color(hex: 0x58C858) : .secondary)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(pair.counterpartInstalled ? "Linked with your watch" : "No watch app")
-                        Text(watchDetail).font(.footnote).foregroundStyle(.secondary)
-                    }
-                }
-            } header: {
-                Text("Apple Watch")
-            } footer: {
-                Text("Whatever you do on either one shows up on the other: the last one you played on is kept.")
-            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
         }
-        .navigationTitle("Team")
+        .background(BWBackground())
+        .bwTitle("Team")
+    }
+
+    private var linkText: String {
+        if let m = game.link.message { return m }
+        if !game.linkConfigured { return "Run TamaPoke Link on your Mac to trade with your game save." }
+        var t = "Trade with your game save through TamaPoke Link on your Mac."
+        if !game.caught.isEmpty { t += " \(game.caught.count) caught Pokémon waiting to go to the PC." }
+        return t
     }
 
     private var watchDetail: String {
@@ -83,30 +99,58 @@ struct PhoneTeam: View {
         return pair.reachable ? "Open on the watch now. " + when : when
     }
 
-    private func row(_ s: PetState, slot: Int) -> some View {
-        HStack(spacing: 12) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.08))
-                if s.isEgg {
-                    EggShape(cracks: Int(s.eggCracks), rarity: Int(s.eggRarity), t: 0).padding(8)
-                } else if let t = sprites.thumbnail(Int(s.species), shiny: s.shiny) {
-                    Image(decorative: t, scale: 1).resizable().interpolation(.none).scaledToFit().padding(4)
-                }
-            }
-            .frame(width: 48, height: 48)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 4) {
-                    Text(game.name(of: s)).font(.headline)
-                    if s.shiny && !s.isEgg { Image(systemName: "sparkles").foregroundStyle(.yellow).font(.caption) }
-                }
-                Text(s.isEgg ? "Egg" : "\(Dex.name(Int(s.species))) · Lv \(s.level)")
-                    .font(.subheadline).foregroundStyle(.secondary)
-            }
+    private func menuRow(_ title: String, icon: String, tint: Color, busy: Bool = false) -> some View {
+        HStack(spacing: 10) {
+            BWIcon(systemName: icon, tint: tint, size: 30)
+            Text(title).font(.bw(16))
             Spacer()
-            if slot == game.activeSlot {
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(Color(hex: 0xF0507A)).font(.title3)
+            if busy { ProgressView().tint(BW.ink) } else {
+                Image(systemName: "chevron.right").font(.system(size: 13, weight: .heavy)).foregroundStyle(BW.faint)
             }
         }
+        .padding(.horizontal, 12)
+        .frame(minHeight: 50)
+    }
+
+    /// A party card: the Pokémon, its name and level, and the need it's lowest on.
+    private func card(_ s: PetState, slot: Int) -> some View {
+        let on = slot == game.activeSlot
+        let needs: [(String, UInt8)] = [("FOOD", s.fullness), ("JOY", s.joy), ("ENRG", s.energy), ("CLEAN", s.hygiene)]
+        let low = needs.min { $0.1 < $1.1 } ?? ("FOOD", 100)
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                ZStack {
+                    Circle().fill(.white.opacity(on ? 0.16 : 0.08))
+                    if s.isEgg {
+                        EggShape(cracks: Int(s.eggCracks), rarity: Int(s.eggRarity), t: 0).padding(8)
+                    } else if let t = sprites.thumbnail(Int(s.species), shiny: s.shiny) {
+                        Image(decorative: t, scale: 1).resizable().interpolation(.none).scaledToFit().padding(3)
+                    }
+                }
+                .frame(width: 44, height: 44)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 3) {
+                        Text(game.name(of: s)).font(.bw(15)).lineLimit(1).minimumScaleFactor(0.7)
+                        if s.shiny && !s.isEgg { Image(systemName: "sparkles").font(.system(size: 10)).foregroundStyle(.yellow) }
+                    }
+                    if s.isEgg {
+                        Text("Egg").font(.bw(12, .semibold))
+                    } else {
+                        BWTag(text: "Lv\(s.level)")
+                    }
+                }
+                .bwText(.dark)
+                Spacer(minLength: 0)
+            }
+            if !s.isEgg {
+                BWBar(label: low.0, value: Double(low.1) / 100)
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
+        .bwPanel(.dark, selected: on, tint: on ? BW.cursor : nil)
         .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }

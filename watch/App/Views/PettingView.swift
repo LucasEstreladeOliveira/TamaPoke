@@ -192,22 +192,24 @@ struct PettingView: View {
             #endif
             if let doneAt, now.timeIntervalSince(doneAt) > 0.6 {
                 Text("\(game.displayName) loves you! ♥")
-                    .font(.system(size: 14, weight: .bold, design: .rounded))
-                    .padding(.horizontal, 10).padding(.vertical, 4)
-                    .background(.black.opacity(0.55), in: Capsule())
+                    .font(.bw(BW.compact ? 14 : 17))
+                    .bwText()
+                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    .bwPanel(radius: 10)
             } else if caresses == 0 && stroked == 0 {
                 Text("Stroke \(game.displayName)")
-                    .font(.system(size: 12, weight: .semibold, design: .rounded))
-                    .padding(.horizontal, 8).padding(.vertical, 3)
-                    .background(.black.opacity(0.5), in: Capsule())
+                    .font(.bw(BW.compact ? 12 : 15, .semibold))
+                    .bwText()
+                    .padding(.horizontal, 9).padding(.vertical, 4)
+                    .bwPanel(radius: 9)
             }
             Spacer()
-            Button(doneAt == nil ? "Done" : "Done ♥") { dismiss() }
-                .buttonStyle(.borderedProminent)
-                .tint(doneAt == nil ? .gray.opacity(0.7) : Color(hex: 0xF0507A))
-                .controlSize(.mini)
-                .frame(width: 90)
-                .padding(.bottom, size.height * 0.02)
+            Button { dismiss() } label: {
+                MiniCommand(title: doneAt == nil ? "Done" : "Done ♥", tint: doneAt == nil ? BW.faint : BW.pink)
+            }
+            .buttonStyle(BWButtonStyle())
+            .frame(width: BW.compact ? 100 : 140)
+            .padding(.bottom, size.height * 0.02)
         }
         .foregroundStyle(.white)
     }

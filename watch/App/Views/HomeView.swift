@@ -130,19 +130,18 @@ struct HomeView: View {
         }
     }
 
+    /// Its name and level, like a battle's name box.
     private func nameplate(_ s: PetState) -> some View {
         HStack(spacing: 4) {
             if s.shiny && !s.isEgg { Image(systemName: "sparkles").foregroundStyle(.yellow) }
             if s.sleeping && !s.isEgg { Image(systemName: "moon.zzz.fill").foregroundStyle(Color(hex: 0xA9B8FF)) }
-            Text(game.name(of: s)).fontWeight(.semibold)
-            if !s.isEgg { Text("Lv \(s.level)").foregroundStyle(.secondary) }
+            Text(game.name(of: s)).font(.bw(BW.compact ? 13 : 16)).bwText(.dark)
+            if !s.isEgg { BWTag(text: "Lv\(s.level)") }
         }
-        .font(.system(size: 13))
         .lineLimit(1)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 2)
-        .background(.black.opacity(0.35), in: Capsule())
-        .foregroundStyle(.white)
+        .padding(.horizontal, 9)
+        .padding(.vertical, BW.compact ? 3 : 5)
+        .bwPanel(.dark, radius: BW.compact ? 8 : 10)
     }
 
     @ViewBuilder
@@ -157,17 +156,18 @@ struct HomeView: View {
     }
 }
 
+/// What's happening, in the games' white text box.
 private struct Caption: View {
     let text: String
     init(_ t: String) { text = t }
     var body: some View {
         Text(text)
-            .font(.system(size: 13, weight: .semibold, design: .rounded))
+            .font(.bw(BW.compact ? 13 : 16, .semibold))
             .multilineTextAlignment(.center)
-            .foregroundStyle(.white)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 8))
+            .bwText()
+            .padding(.horizontal, 10)
+            .padding(.vertical, BW.compact ? 4 : 7)
+            .bwPanel(.light, radius: BW.compact ? 9 : 12)
     }
 }
 
@@ -178,36 +178,36 @@ private struct PromptButton: View {
     let action: () -> Void
     var body: some View {
         Button(action: action) {
-            Label(title, systemImage: systemImage).font(.system(size: 13, weight: .semibold))
+            HStack(spacing: 6) {
+                BWIcon(systemName: systemImage, tint: tint, size: BW.compact ? 20 : 26)
+                Text(title).font(.bw(BW.compact ? 13 : 16))
+            }
+            .padding(.leading, 4).padding(.trailing, 10)
+            .padding(.vertical, 3)
         }
-        .buttonStyle(.borderedProminent)
-        .tint(tint)
-        .controlSize(.mini)
+        .buttonStyle(BWButtonStyle(radius: BW.compact ? 14 : 18))
     }
 }
 
-/// The four needs as small bars under the clock.
+/// The four needs as small HP-style bars under the clock.
 struct NeedsStrip: View {
     let state: PetState
     var body: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: BW.compact ? 5 : 10) {
             need("fork.knife", state.fullness)
             need("face.smiling", state.joy)
             need("bolt.fill", state.energy)
             need("bubbles.and.sparkles", state.hygiene)
         }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 3)
-        .background(.black.opacity(0.3), in: Capsule())
+        .padding(.horizontal, BW.compact ? 7 : 10)
+        .padding(.vertical, BW.compact ? 3 : 5)
+        .bwPanel(.dark, radius: BW.compact ? 8 : 10)
     }
 
     private func need(_ icon: String, _ v: UInt8) -> some View {
         HStack(spacing: 2) {
-            Image(systemName: icon).font(.system(size: 8)).foregroundStyle(.white)
-            ZStack(alignment: .leading) {
-                Capsule().fill(Palette.track).frame(width: 18, height: 4)
-                Capsule().fill(Palette.bar(Int(v))).frame(width: max(2, 18 * CGFloat(v) / 100), height: 4)
-            }
+            Image(systemName: icon).font(.system(size: BW.compact ? 8 : 10, weight: .bold)).bwText(.dark)
+            BWBar(value: Double(v) / 100, height: BW.compact ? 3 : 5).frame(width: BW.compact ? 19 : 34)
         }
     }
 }
@@ -220,10 +220,9 @@ struct DecisionSheet: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 8) {
-                Text(title).font(.headline).multilineTextAlignment(.center)
-                Text(message).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                Button(yes, role: kind == .release ? .destructive : nil) {
+            VStack(spacing: BW.compact ? 8 : 12) {
+                BWMessage(text: title + "\n" + message, more: false)
+                Button {
                     switch kind {
                     case .evolve: game.evolve()
                     case .farewell: game.farewell()
@@ -231,18 +230,36 @@ struct DecisionSheet: View {
                     case .release: game.release()
                     }
                     dismiss()
+                } label: {
+                    choice(yes, icon: kind == .evolve ? "sparkles" : kind == .release ? "leaf.fill" : "checkmark",
+                           tint: kind == .evolve ? BW.gold : kind == .release ? BW.red : BW.blue)
                 }
-                .tint(kind == .evolve ? Color(hex: 0xE2B33C) : nil)
-                Button(no) {
+                .buttonStyle(BWButtonStyle())
+                Button {
                     switch kind {
                     case .evolve: game.declineEvolve()
                     case .farewell: game.declineFarewell()
                     default: break
                     }
                     dismiss()
+                } label: {
+                    choice(no, icon: "xmark", tint: Color(hex: 0x7A7F90))
                 }
+                .buttonStyle(BWButtonStyle())
             }
+            .padding(BW.compact ? 2 : 18)
         }
+        .background(BWBackground())
+    }
+
+    private func choice(_ title: String, icon: String, tint: Color) -> some View {
+        HStack(spacing: 8) {
+            BWIcon(systemName: icon, tint: tint, size: BW.compact ? 22 : 28)
+            Text(title).font(.bw(BW.compact ? 14 : 17))
+            Spacer()
+        }
+        .padding(.horizontal, 10)
+        .frame(minHeight: BW.compact ? 38 : 48)
     }
 
     private var name: String { game.displayName }
@@ -288,16 +305,18 @@ private struct PageDots: View {
         HStack(spacing: 4) {
             ForEach(0..<count, id: \.self) { i in
                 Circle()
-                    .fill(.white.opacity(i == current ? 1 : 0.4))
-                    .frame(width: 5, height: 5)
+                    .fill(i == current ? BW.cursor : .white.opacity(0.55))
+                    .overlay(Circle().strokeBorder(BW.rim, lineWidth: 1))
+                    .frame(width: 6, height: 6)
             }
             Image(systemName: "plus")
                 .font(.system(size: 6, weight: .heavy))
-                .foregroundStyle(.white.opacity(current == count ? 1 : 0.4))
+                .foregroundStyle(current == count ? BW.cursor : .white.opacity(0.55))
         }
-        .padding(.horizontal, 5)
-        .padding(.vertical, 2)
-        .background(.black.opacity(0.3), in: Capsule())
+        .padding(.horizontal, 6)
+        .padding(.vertical, 3)
+        .background(BW.slate2.opacity(0.85), in: Capsule())
+        .overlay(Capsule().strokeBorder(BW.rim, lineWidth: 1))
         .allowsHitTesting(false)
     }
 }

@@ -18,96 +18,106 @@ struct StatusView: View {
 
     var body: some View {
         let s = game.state
-        List {
-            if s.isEgg {
-                Section { Text("An egg. Tap it on the home screen to help it hatch.").font(.footnote) }
-            } else {
-                Section {
-                    header(s)
-                    bar("Food", s.fullness)
-                    bar("Joy", s.joy)
-                    bar("Energy", s.energy)
-                    bar("Hygiene", s.hygiene)
-                    row("Weight", "\(s.weight)")
-                    if s.careMistakes > 0 { row("Care slip-ups", "\(s.careMistakes)") }
-                }
-                if let v = game.visitor(at: game.activeSlot) {
-                    gameSections(v, s)
+        ScrollView {
+            VStack(spacing: BW.compact ? 8 : 14) {
+                if s.isEgg {
+                    BWMessage(text: "An egg. Tap it on the home screen to help it hatch.")
                 } else {
-                    Section("Battle stats") {
-                        row("ATK", "\(s.atk)", extra: s.trAtk > 0 ? "+\(s.trAtk) trained" : nil)
-                        row("DEF", "\(s.def)", extra: s.trDef > 0 ? "+\(s.trDef) trained" : nil)
-                        row("SPD", "\(s.spe)", extra: s.trSpe > 0 ? "+\(s.trSpe) trained" : nil)
+                    header(s)
+                    card("Needs", icon: "heart.text.square.fill") {
+                        bar("FOOD", s.fullness)
+                        bar("JOY", s.joy)
+                        bar("ENRG", s.energy)
+                        bar("CLEAN", s.hygiene)
+                        row("Weight", "\(s.weight)")
+                        if s.careMistakes > 0 { row("Care slip-ups", "\(s.careMistakes)") }
                     }
-                }
-                Section("Bond") {
-                    row("Bond", "\(s.bond)/100")
-                    if s.berryKnown {
-                        HStack {
-                            Text("Loves")
-                            Spacer()
-                            Circle().fill(Palette.berries[Int(s.favoriteBerry)]).frame(width: 12, height: 12)
-                            Text(Palette.berryNames[Int(s.favoriteBerry)]).foregroundStyle(.secondary)
+                    if let v = game.visitor(at: game.activeSlot) {
+                        gameSections(v, s)
+                    } else {
+                        card("Battle stats", icon: "bolt.fill", tint: BW.red) {
+                            row("ATK", "\(s.atk)", extra: s.trAtk > 0 ? "+\(s.trAtk) trained" : nil)
+                            row("DEF", "\(s.def)", extra: s.trDef > 0 ? "+\(s.trDef) trained" : nil)
+                            row("SPD", "\(s.spe)", extra: s.trSpe > 0 ? "+\(s.trSpe) trained" : nil)
+                        }
+                    }
+                    card("Bond", icon: "heart.fill", tint: BW.pink) {
+                        BWBar(label: "BOND", value: Double(s.bond) / 100, color: BW.pink)
+                        if s.berryKnown {
+                            HStack {
+                                Text("Loves")
+                                Spacer()
+                                Circle().fill(Palette.berries[Int(s.favoriteBerry)])
+                                    .overlay(Circle().strokeBorder(BW.rim, lineWidth: 1))
+                                    .frame(width: 12, height: 12)
+                                Text(Palette.berryNames[Int(s.favoriteBerry)])
+                            }
+                            .font(.bw(BW.compact ? 12 : 15, .semibold))
                         }
                     }
                 }
-            }
-            Section("You") {
-                row("Streak", "\(s.streak) days", extra: "best \(s.bestStreak)")
-                row("Medals earned", "\(s.totalMedals)")
-                row("Ball game record", "\(s.gameHi)")
-                row("Bag record", "\(s.strHi) hits")
-            }
-            if !s.isEgg {
-                Section("Medals") {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 6) {
-                        ForEach(0..<8, id: \.self) { i in
-                            let got = s.medals & (1 << i) != 0
-                            Image(systemName: Self.medals[i].0)
-                                .font(.system(size: 20))
-                                .foregroundStyle(got ? Color(hex: 0xE2B33C) : Color.gray.opacity(0.35))
-                                .accessibilityLabel(Self.medals[i].1 + (got ? "" : ", not yet"))
+                card("Trainer", icon: "person.fill", tint: BW.blue) {
+                    row("Streak", "\(s.streak) days", extra: "best \(s.bestStreak)")
+                    row("Medals earned", "\(s.totalMedals)")
+                    row("Ball game record", "\(s.gameHi)")
+                    row("Bag record", "\(s.strHi) hits")
+                }
+                if !s.isEgg {
+                    card("Medals", icon: "medal.fill", tint: BW.gold) {
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: BW.compact ? 4 : 8), spacing: 6) {
+                            ForEach(0..<8, id: \.self) { i in
+                                let got = s.medals & (1 << i) != 0
+                                Image(systemName: Self.medals[i].0)
+                                    .font(.system(size: BW.compact ? 20 : 28))
+                                    .foregroundStyle(got ? BW.gold : BW.faint.opacity(0.4))
+                                    .shadow(color: got ? BW.rim.opacity(0.5) : .clear, radius: 0, x: 1, y: 1)
+                                    .accessibilityLabel(Self.medals[i].1 + (got ? "" : ", not yet"))
+                            }
+                        }
+                    }
+                    VStack(spacing: BW.compact ? 6 : 8) {
+                        action("Rename", icon: "pencil") {
+                            newName = game.nick
+                            renaming = true
+                        }
+                        if game.linkConfigured {
+                            action("Send to PC", icon: "arrow.up.forward.app") { confirmSend = true }
+                                .disabled(s.ceremony != 0 || game.link.syncing)
+                        }
+                        if !s.visitor {
+                            action("Release…", icon: "leaf.fill", tint: BW.red) { confirmRelease = true }
+                                .disabled(!game.canCare)
+                        }
+                        if let m = game.link.message, game.link.failed {
+                            Text(m).font(.bw(11, .medium)).foregroundStyle(Color(hex: 0xF08070))
                         }
                     }
                 }
-                Section {
-                    Button("Rename") {
-                        newName = game.nick
-                        renaming = true
-                    }
-                    if game.linkConfigured {
-                        Button {
-                            confirmSend = true
-                        } label: {
-                            Label("Send to PC", systemImage: "arrow.up.forward.app")
+                card("Sprites", icon: "photo.fill", tint: Color(hex: 0x7A7F90)) {
+                    row("Downloaded", ByteCountFormatter.string(fromByteCount: Int64(cacheBytes), countStyle: .file))
+                    Button("Clear downloads") {
+                        Task {
+                            await sprites.clearDownloads()
+                            cacheBytes = SpriteStore.cacheSize()
                         }
-                        .disabled(s.ceremony != 0 || game.link.syncing)
                     }
-                    if !s.visitor {
-                        Button("Release…", role: .destructive) { confirmRelease = true }
-                            .disabled(!game.canCare)
-                    }
-                } footer: {
-                    if let m = game.link.message, game.link.failed { Text(m) }
+                    .font(.bw(BW.compact ? 12 : 15))
+                    .foregroundStyle(BW.blue)
+                    .buttonStyle(.plain)
+                    Text("Sprites: PMD SpriteCollab contributors (CC BY-NC 4.0). Pokémon © Nintendo / Game Freak. TamaPoke by socquique (CC BY-NC-SA 4.0). Non-commercial fan project.")
+                        .font(.system(size: 10))
+                        .foregroundStyle(BW.faint)
                 }
             }
-            Section("Sprites") {
-                row("Downloaded", ByteCountFormatter.string(fromByteCount: Int64(cacheBytes), countStyle: .file))
-                Button("Clear downloads") {
-                    Task {
-                        await sprites.clearDownloads()
-                        cacheBytes = SpriteStore.cacheSize()
-                    }
-                }
-                Text("Sprites: PMD SpriteCollab contributors (CC BY-NC 4.0). Pokémon © Nintendo / Game Freak. TamaPoke by socquique (CC BY-NC-SA 4.0). Non-commercial fan project.")
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
-            }
+            .padding(.horizontal, BW.compact ? 2 : 16)
+            .padding(.vertical, BW.compact ? 2 : 12)
         }
-        .navigationTitle("Status")
+        .background(BWBackground())
+        .bwTitle("Status")
         .onAppear { cacheBytes = SpriteStore.cacheSize() }
         .sheet(isPresented: $renaming) {
-            VStack {
+            VStack(spacing: 10) {
+                BWBand(title: "Nickname", icon: "pencil")
                 TextField("Nickname", text: $newName)
                 Text("Empty = species name").font(.caption2).foregroundStyle(.secondary)
                 Button("Save") {
@@ -115,59 +125,103 @@ struct StatusView: View {
                     renaming = false
                 }
             }
+            .padding()
         }
         .sheet(isPresented: $confirmRelease) { DecisionSheet(kind: .release) }
         .sheet(isPresented: $confirmSend) { SendToPCSheet(slot: game.activeSlot) }
+    }
+
+    /// A section: its band, then a light window with the rows.
+    private func card<C: View>(_ title: String, icon: String, tint: Color = BW.cursor,
+                               @ViewBuilder _ content: () -> C) -> some View {
+        VStack(spacing: BW.compact ? 4 : 6) {
+            BWBand(title: title, icon: icon, tint: tint)
+            VStack(alignment: .leading, spacing: BW.compact ? 5 : 8) { content() }
+                .bwText()
+                .padding(.horizontal, BW.compact ? 8 : 14)
+                .padding(.vertical, BW.compact ? 7 : 11)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .bwPanel()
+        }
+    }
+
+    private func action(_ title: String, icon: String, tint: Color = BW.blue, _ run: @escaping () -> Void) -> some View {
+        Button(action: run) {
+            HStack(spacing: 8) {
+                BWIcon(systemName: icon, tint: tint, size: BW.compact ? 22 : 28)
+                Text(title).font(.bw(BW.compact ? 14 : 16))
+                Spacer()
+            }
+            .padding(.horizontal, BW.compact ? 7 : 12)
+            .frame(minHeight: BW.compact ? 36 : 46)
+        }
+        .buttonStyle(BWButtonStyle())
     }
 
     /// A Pokémon from the game save: its real summary, at its level here.
     @ViewBuilder
     private func gameSections(_ v: Visitor, _ s: PetState) -> some View {
         let stats = v.stats(species: Int(s.species), level: Int(s.level))
-        Section("Stats") {
+        card("Stats", icon: "bolt.fill", tint: BW.red) {
             ForEach(0..<6, id: \.self) { i in
                 HStack {
                     Text(Visitor.statNames[i])
-                        .foregroundStyle(i == v.natureUp ? Color(hex: 0xF0705F) : i == v.natureDown ? Color(hex: 0x6F9BF0) : .primary)
+                        .foregroundStyle(i == v.natureUp ? Color(hex: 0xE0483A) : i == v.natureDown ? BW.blue : BW.ink)
                     Spacer()
                     Text("\(stats[i])").monospacedDigit()
-                    Text("IV \(v.ivs[i])").font(.caption2).foregroundStyle(.secondary).frame(width: 34, alignment: .trailing)
+                    Text("IV \(v.ivs[i])").font(.bw(BW.compact ? 9 : 11, .medium)).foregroundStyle(BW.faint)
+                        .frame(width: BW.compact ? 34 : 44, alignment: .trailing)
                 }
+                .font(.bw(BW.compact ? 12 : 15, .semibold))
             }
         }
-        Section("From your game") {
+        card("From your game", icon: "gamecontroller.fill", tint: BW.blue) {
             row("Trainer", v.ot)
             row("Nature", v.nature)
             row("Ability", v.ability)
             if !v.item.isEmpty { row("Item", v.item) }
-            VStack(alignment: .leading, spacing: 2) {
-                ForEach(v.moves, id: \.self) { Text($0).font(.footnote) }
+            VStack(alignment: .leading, spacing: 3) {
+                ForEach(v.moves, id: \.self) { m in
+                    Text(m).font(.bw(BW.compact ? 12 : 14, .semibold))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .bwText(.dark)
+                        .bwPanel(.dark, radius: 6)
+                }
             }
             Text("Levels and evolutions here go back with it. Moves stay as they are.")
-                .font(.system(size: 10)).foregroundStyle(.secondary)
+                .font(.system(size: 10)).foregroundStyle(BW.faint)
         }
     }
 
     private func header(_ s: PetState) -> some View {
-        HStack(spacing: 8) {
+        HStack(spacing: BW.compact ? 8 : 14) {
             if let t = sprites.thumbnail(Int(s.species), shiny: s.shiny) {
-                Image(decorative: t, scale: 1).resizable().interpolation(.none).scaledToFit().frame(width: 40, height: 40)
+                Image(decorative: t, scale: 1).resizable().interpolation(.none).scaledToFit()
+                    .frame(width: BW.compact ? 40 : 64, height: BW.compact ? 40 : 64)
+                    .padding(4)
+                    .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
             }
-            VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 3) {
-                    Text(game.displayName).font(.headline).lineLimit(1)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 4) {
+                    Text(game.displayName).font(.bw(BW.compact ? 15 : 22)).lineLimit(1).minimumScaleFactor(0.7)
                     if s.shiny { Image(systemName: "sparkles").foregroundStyle(.yellow) }
                 }
-                Text("\(Dex.number(Int(s.species))) · Lv \(s.level)")
-                    .font(.caption2).foregroundStyle(Dex.accent(Int(s.species)))
+                HStack(spacing: 5) {
+                    BWTag(text: "Lv\(s.level)", color: BW.gold)
+                    Text(Dex.number(Int(s.species))).font(.bw(BW.compact ? 11 : 14, .semibold))
+                }
                 if let v = game.visitor(at: game.activeSlot) {
-                    Text("\(v.ot) · \(v.nature)")
-                        .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                    Text("\(v.ot) · \(v.nature)").font(.bw(BW.compact ? 10 : 13, .medium)).lineLimit(1)
                 } else {
-                    Text(age(s.ageMinutes)).font(.caption2).foregroundStyle(.secondary)
+                    Text(age(s.ageMinutes)).font(.bw(BW.compact ? 10 : 13, .medium))
                 }
             }
+            .bwText(.dark)
+            Spacer(minLength: 0)
         }
+        .padding(BW.compact ? 7 : 12)
+        .bwPanel(.dark)
     }
 
     private func age(_ m: UInt32) -> String {
@@ -176,24 +230,21 @@ struct StatusView: View {
     }
 
     private func bar(_ label: String, _ v: UInt8) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack {
-                Text(label).font(.footnote)
-                Spacer()
-                Text("\(v)").font(.footnote).foregroundStyle(.secondary)
-            }
-            ProgressView(value: Double(v), total: 100).tint(Palette.bar(Int(v)))
+        HStack(spacing: 6) {
+            BWBar(label: label, value: Double(v) / 100)
+            Text("\(v)").font(.bw(BW.compact ? 11 : 14).monospacedDigit()).frame(width: BW.compact ? 24 : 32, alignment: .trailing)
         }
     }
 
     private func row(_ label: String, _ value: String, extra: String? = nil) -> some View {
         HStack {
-            Text(label).font(.footnote)
+            Text(label)
             Spacer()
             VStack(alignment: .trailing, spacing: 0) {
-                Text(value).font(.footnote)
-                if let extra { Text(extra).font(.system(size: 10)).foregroundStyle(.secondary) }
+                Text(value)
+                if let extra { Text(extra).font(.bw(BW.compact ? 9 : 11, .medium)).foregroundStyle(BW.faint) }
             }
         }
+        .font(.bw(BW.compact ? 12 : 15, .semibold))
     }
 }

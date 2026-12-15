@@ -15,31 +15,43 @@ struct DexView: View {
     var body: some View {
         let s = game.state
         ScrollView {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("\(s.registered) / \(Dex.obtainable)")
-                    .font(.title3.bold())
-                    .frame(maxWidth: .infinity)
-                Toggle("Raised only", isOn: $onlyRegistered).font(.footnote)
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: Self.columns), spacing: 4,
-                          pinnedViews: [.sectionHeaders]) {
+            VStack(alignment: .leading, spacing: BW.compact ? 6 : 10) {
+                HStack(spacing: 8) {
+                    Image(systemName: "book.closed.fill").font(.system(size: BW.compact ? 16 : 24, weight: .bold))
+                        .foregroundStyle(BW.red)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("RAISED").font(.bw(BW.compact ? 9 : 11, .heavy)).foregroundStyle(BW.faint)
+                        Text("\(s.registered) / \(Dex.obtainable)").font(.bw(BW.compact ? 18 : 26).monospacedDigit())
+                    }
+                    .bwText(.dark)
+                    Spacer()
+                }
+                .padding(BW.compact ? 7 : 12)
+                .bwPanel(.dark)
+                Toggle(isOn: $onlyRegistered) {
+                    Text("Raised only").font(.bw(BW.compact ? 13 : 15)).bwText(.dark)
+                }
+                .tint(BW.cursor)
+                .padding(.horizontal, 4)
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: BW.compact ? 4 : 8), count: Self.columns),
+                          spacing: BW.compact ? 4 : 8, pinnedViews: [.sectionHeaders]) {
                     ForEach(Dex.byGeneration, id: \.gen) { group in
                         let list = onlyRegistered ? group.dex.filter(Dex.registered) : group.dex
                         if !list.isEmpty {
                             Section {
                                 ForEach(list, id: \.self) { d in DexCell(dex: d) }
                             } header: {
-                                Text("Gen \(Dex.romanGen[group.gen])")
-                                    .font(.caption.bold())
-                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                BWBand(title: "Gen \(Dex.romanGen[group.gen])", tint: BW.red)
                                     .padding(.vertical, 2)
-                                    .background(.black.opacity(0.8))
                             }
                         }
                     }
                 }
             }
+            .padding(.horizontal, BW.compact ? 2 : 14)
         }
-        .navigationTitle("Pokédex")
+        .background(BWBackground())
+        .bwTitle("Pokédex")
         .onAppear { GameDex.shared.ensure() }
     }
 }
@@ -50,26 +62,32 @@ private struct DexCell: View {
 
     var body: some View {
         let known = Dex.registered(dex)
-        let cell = VStack(spacing: 0) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(known ? 0.12 : 0.05))
-                if known {
-                    if let t = sprites.thumbnail(dex) {
-                        Image(decorative: t, scale: 1).resizable().interpolation(.none).scaledToFit().padding(3)
-                    } else {
-                        ProgressView().scaleEffect(0.6)
-                    }
-                    if Dex.shinyRegistered(dex) {
-                        Image(systemName: "sparkles").font(.system(size: 8)).foregroundStyle(.yellow)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing).padding(3)
-                    }
+        let cell = ZStack {
+            if known {
+                if let t = sprites.thumbnail(dex) {
+                    Image(decorative: t, scale: 1).resizable().interpolation(.none).scaledToFit()
+                        .padding(.horizontal, 4).padding(.top, 4).padding(.bottom, BW.compact ? 11 : 14)
                 } else {
-                    Text("?").font(.title3).foregroundStyle(.secondary)
+                    ProgressView().scaleEffect(0.6).tint(BW.ink)
                 }
+                if Dex.shinyRegistered(dex) {
+                    Image(systemName: "sparkles").font(.system(size: BW.compact ? 8 : 10)).foregroundStyle(BW.gold)
+                        .shadow(color: BW.rim, radius: 0, x: 0.5, y: 0.5)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing).padding(4)
+                }
+            } else {
+                Text("?").font(.bw(BW.compact ? 17 : 22, .heavy)).foregroundStyle(.white.opacity(0.35))
+                    .padding(.bottom, 8)
             }
-            .frame(height: 44)
-            Text(String(dex)).font(.system(size: 9)).foregroundStyle(.secondary)
+            Text(String(format: "%03d", dex))
+                .font(.bw(BW.compact ? 8 : 10, .heavy).monospacedDigit())
+                .foregroundStyle(known ? BW.faint : .white.opacity(0.4))
+                .frame(maxHeight: .infinity, alignment: .bottom)
+                .padding(.bottom, 3)
         }
+        .frame(height: BW.compact ? 50 : 66)
+        .frame(maxWidth: .infinity)
+        .bwPanel(known ? .light : .dark, radius: BW.compact ? 7 : 9)
         NavigationLink { DexDetail(dex: dex) } label: { cell }.buttonStyle(.plain)
     }
 }
@@ -89,58 +107,81 @@ struct DexDetail: View {
     var body: some View {
         let stats = Dex.baseStats(dex)
         ScrollView {
-            VStack(spacing: 6) {
+            VStack(spacing: BW.compact ? 6 : 10) {
+                // the Pokémon on a lit stage
                 TimelineView(.animation(minimumInterval: 1.0 / 12)) { tl in
                     if let set = sprites.sprite(dex, shiny: shiny), let a = set.animation(.idle) {
-                        let k = PetStage.scale(for: a, stageHeight: 170)
+                        let k = PetStage.scale(for: a, stageHeight: BW.compact ? 170 : 260)
                         Image(decorative: a.frame(at: tl.date.timeIntervalSinceReferenceDate), scale: 1)
                             .resizable().interpolation(.none)
                             .frame(width: a.size.width * k, height: a.size.height * k)
                             .colorMultiply(known ? .white : .black)
                     } else {
-                        ProgressView()
+                        ProgressView().tint(BW.ink)
                     }
                 }
-                .frame(height: 90)
-                Text(Dex.name(dex)).font(.headline)
-                Text("\(Dex.number(dex)) · Gen \(Dex.romanGen[Dex.gen(dex)])")
-                    .font(.caption2).foregroundStyle(Dex.accent(dex))
+                .frame(maxWidth: .infinity)
+                .frame(height: BW.compact ? 96 : 150)
+                .background {
+                    Ellipse().fill(Dex.accent(dex).opacity(0.25))
+                        .frame(width: BW.compact ? 90 : 160, height: BW.compact ? 18 : 28)
+                        .frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 8)
+                }
+                .bwPanel(.light)
+                // name plate
+                HStack(spacing: 6) {
+                    BWTag(text: Dex.number(dex), color: Dex.accent(dex))
+                    Text(known ? Dex.name(dex) : "\(Dex.name(dex))").font(.bw(BW.compact ? 15 : 22)).lineLimit(1)
+                    Spacer(minLength: 2)
+                    Text("Gen \(Dex.romanGen[Dex.gen(dex)])").font(.bw(BW.compact ? 11 : 14, .semibold))
+                }
+                .bwText(.dark)
+                .padding(.horizontal, BW.compact ? 8 : 12)
+                .padding(.vertical, BW.compact ? 5 : 8)
+                .bwPanel(.dark)
                 if !myTypes.isEmpty {
-                    HStack(spacing: 3) { ForEach(myTypes, id: \.self) { TypePill(type: $0) } }
+                    HStack(spacing: 4) { ForEach(myTypes, id: \.self) { TypePill(type: $0) } }
                 }
                 if !known {
-                    Text("Not raised yet").font(.caption2).foregroundStyle(.secondary)
+                    BWMessage(text: "Not raised yet.")
                 }
                 if Dex.shinyRegistered(dex) {
-                    Toggle("Shiny", isOn: $shiny).font(.footnote)
+                    Toggle(isOn: $shiny) { Text("Shiny").font(.bw(BW.compact ? 13 : 15)).bwText(.dark) }
+                        .tint(BW.gold)
+                        .padding(.horizontal, 4)
                 }
-                VStack(spacing: 3) {
+                VStack(spacing: BW.compact ? 4 : 7) {
                     stat("HP", stats.hp)
                     stat("ATK", stats.atk)
                     stat("DEF", stats.def)
                     stat("SPD", stats.spe)
                 }
+                .padding(BW.compact ? 7 : 12)
+                .bwPanel()
                 matchups
                 evolutions
                 places
             }
+            .padding(.horizontal, BW.compact ? 2 : 16)
+            .padding(.vertical, BW.compact ? 2 : 10)
         }
-        .navigationTitle(Dex.number(dex))
+        .background(BWBackground())
+        .bwTitle(Dex.number(dex))
         .onAppear { GameDex.shared.ensure() }
     }
 
     private func stat(_ name: String, _ v: Int) -> some View {
-        HStack(spacing: 4) {
-            Text(name).font(.system(size: 10)).frame(width: 26, alignment: .leading)
-            ProgressView(value: Double(min(v, 180)), total: 180).tint(Dex.accent(dex))
-            Text("\(v)").font(.system(size: 10)).frame(width: 24, alignment: .trailing)
+        HStack(spacing: 6) {
+            Text(name).font(.bw(BW.compact ? 10 : 13, .heavy)).frame(width: BW.compact ? 28 : 38, alignment: .leading)
+            BWBar(value: Double(min(v, 180)) / 180, color: Dex.accent(dex))
+            Text("\(v)").font(.bw(BW.compact ? 11 : 14).monospacedDigit()).frame(width: BW.compact ? 26 : 34, alignment: .trailing)
         }
+        .bwText()
     }
 
     private func header(_ title: String) -> some View {
-        Text(title).font(.caption.bold())
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, 8)
+        BWBand(title: title, tint: Dex.accent(dex))
+            .padding(.top, BW.compact ? 4 : 8)
     }
 
     // MARK: weaknesses and resistances
@@ -184,17 +225,18 @@ struct DexDetail: View {
                 VStack(spacing: 1) {
                     HStack(spacing: 2) {
                         mini(e.from)
-                        Image(systemName: "arrow.right").font(.system(size: 10, weight: .bold)).foregroundStyle(.secondary)
+                        Image(systemName: "arrowtriangle.right.fill").font(.system(size: BW.compact ? 9 : 12)).foregroundStyle(BW.cursor)
                         mini(e.to)
                     }
                     if !e.how.isEmpty {
-                        Text(e.how).font(.system(size: 10)).foregroundStyle(.secondary)
+                        Text(e.how).font(.bw(BW.compact ? 10 : 13, .medium)).foregroundStyle(BW.faint).shadow(radius: 0)
                             .multilineTextAlignment(.center).lineLimit(3)
                     }
                 }
-                .padding(.vertical, 3)
+                .padding(.vertical, BW.compact ? 4 : 8)
                 .frame(maxWidth: .infinity)
-                .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                .bwText()
+                .bwPanel()
             }
         } else if book.book == nil {
             // no game Pokédex yet: what TamaPoke itself knows
@@ -223,13 +265,15 @@ struct DexDetail: View {
                     Image(systemName: "questionmark").foregroundStyle(.secondary)
                 }
             }
-            .frame(width: 28, height: 28)
-            Text(m?.name ?? k).font(.system(size: 9, weight: here ? .bold : .regular))
+            .frame(width: BW.compact ? 28 : 44, height: BW.compact ? 28 : 44)
+            Text(m?.name ?? k).font(.bw(BW.compact ? 9 : 12, here ? .heavy : .semibold))
                 .lineLimit(1).minimumScaleFactor(0.7)
         }
-        .frame(width: 66)
+        .frame(width: BW.compact ? 66 : 96)
         .padding(.vertical, 2)
-        .background(here ? Dex.accent(dex).opacity(0.25) : .clear, in: RoundedRectangle(cornerRadius: 6))
+        .overlay {
+            if here { RoundedRectangle(cornerRadius: 7).strokeBorder(BW.cursor, lineWidth: 2.5) }
+        }
         if !here && d > 0 && d != dex && d <= Dex.count {
             NavigationLink { DexDetail(dex: d) } label: { label }.buttonStyle(.plain)
         } else {
@@ -245,25 +289,34 @@ struct DexDetail: View {
         if let b = book.book {
             let all = b.places[GameDex.key(dex)] ?? []
             if all.isEmpty {
-                Text(b.mons[GameDex.key(dex)] == nil ? "Not in the game's Pokédex." :
+                BWMessage(text: b.mons[GameDex.key(dex)] == nil ? "Not in the game's Pokédex." :
                         "Not listed in the wild in the game's docs: evolve it, or look for a gift or trade.")
-                    .font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 let shown = allPlaces ? all : Array(all.prefix(8))
                 ForEach(groups(shown), id: \.0) { group in
-                    Text(group.0).font(.system(size: 10, weight: .semibold)).foregroundStyle(Dex.accent(dex))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    ForEach(group.1, id: \.self) { p in
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(p.place).font(.system(size: 12, weight: .semibold))
-                            if !p.detail.isEmpty { Text(p.detail).font(.system(size: 10)).foregroundStyle(.secondary) }
-                            if !p.note.isEmpty { Text(p.note).font(.system(size: 10)).foregroundStyle(.secondary).italic() }
+                    VStack(alignment: .leading, spacing: BW.compact ? 4 : 6) {
+                        BWTag(text: group.0.uppercased(), color: Dex.accent(dex))
+                        ForEach(group.1, id: \.self) { p in
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(p.place).font(.bw(BW.compact ? 12 : 15))
+                                if !p.detail.isEmpty {
+                                    Text(p.detail).font(.bw(BW.compact ? 10 : 12, .medium)).foregroundStyle(BW.faint).shadow(radius: 0)
+                                }
+                                if !p.note.isEmpty {
+                                    Text(p.note).font(.bw(BW.compact ? 10 : 12, .medium)).italic().foregroundStyle(BW.faint).shadow(radius: 0)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
+                    .bwText()
+                    .padding(BW.compact ? 7 : 11)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .bwPanel()
                 }
                 if all.count > shown.count {
-                    Button("All \(all.count) places") { allPlaces = true }.font(.footnote)
+                    Button("All \(all.count) places") { allPlaces = true }
+                        .font(.bw(BW.compact ? 13 : 15)).foregroundStyle(BW.cursor).buttonStyle(.plain)
                 }
             }
         } else {

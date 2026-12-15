@@ -126,23 +126,29 @@ struct FetchView: View {
         default:
             VStack {
                 HStack {
-                    Text("\(fetch.score)").font(.title3.bold())
+                    Text("\(fetch.score)").font(.bw(BW.compact ? 18 : 24).monospacedDigit())
+                        .bwText(.dark)
+                        .padding(.horizontal, 8).padding(.vertical, 1)
+                        .bwPanel(.dark, radius: 8)
                     Spacer()
                     Text("Throw \(min(fetch.round + 1, Fetch.rounds))/\(Fetch.rounds)")
-                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .font(.bw(BW.compact ? 12 : 15))
+                        .bwText(.dark)
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .bwPanel(.dark, radius: 8)
                 }
                 .padding(.horizontal, 10)
                 .padding(.top, size.height * 0.12)
-                .shadow(color: .black.opacity(0.6), radius: 0, x: 1, y: 1)
                 Spacer()
                 if fetch.phase == .ready {
                     let bob = CGFloat(sin(now.timeIntervalSinceReferenceDate * 5)) * 3
                     VStack(spacing: 2) {
                         if fetch.round == 0 {
                             Text("Flick up to throw!")
-                                .font(.system(size: 12, weight: .bold, design: .rounded))
-                                .padding(.horizontal, 8).padding(.vertical, 3)
-                                .background(.black.opacity(0.55), in: Capsule())
+                                .font(.bw(BW.compact ? 12 : 15))
+                                .bwText()
+                                .padding(.horizontal, 9).padding(.vertical, 4)
+                                .bwPanel(radius: 9)
                             Image(systemName: "chevron.up").font(.system(size: 12, weight: .heavy)).offset(y: bob)
                         }
                         Ball().frame(width: 30, height: 30)
@@ -155,19 +161,24 @@ struct FetchView: View {
 
     private func resultCard(_ r: Fetch.Result) -> some View {
         VStack(spacing: 6) {
-            Text("Score \(r.score)").font(.title3.bold())
-            Text("\(r.catches)/\(Fetch.rounds) caught · SPEED trained\nbest \(r.best)")
-                .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            VStack(spacing: 3) {
+                Text("Score \(r.score)").font(.bw(BW.compact ? 18 : 24))
+                Text("\(r.catches)/\(Fetch.rounds) caught · SPEED trained\nbest \(r.best)")
+                    .font(.bw(BW.compact ? 12 : 14, .medium)).multilineTextAlignment(.center)
+            }
+            .bwText()
+            .padding(10)
+            .frame(maxWidth: .infinity)
+            .bwPanel()
             HStack(spacing: 6) {
-                Button("Done") { dismiss() }
+                Button { dismiss() } label: { MiniCommand(title: "Done", tint: BW.blue) }
+                    .buttonStyle(BWButtonStyle())
                 if game.canCare && game.state.energy >= 10 {
-                    Button("Again") { Task { await fetch.start(game: game) } }.tint(Color(hex: 0x4F93C4))
+                    Button { Task { await fetch.start(game: game) } } label: { MiniCommand(title: "Again", tint: BW.green) }
+                        .buttonStyle(BWButtonStyle())
                 }
             }
-            .buttonStyle(.borderedProminent)
         }
-        .padding(10)
-        .background(.black.opacity(0.7), in: RoundedRectangle(cornerRadius: 12))
         .padding(.horizontal, 8)
     }
 }

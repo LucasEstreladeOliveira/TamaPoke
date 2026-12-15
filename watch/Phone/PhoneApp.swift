@@ -30,7 +30,28 @@ struct TamaPokePhoneApp: App {
     }
 }
 
-enum PhoneTab: String, Hashable { case home, park, dress, dex, team }
+enum PhoneTab: String, Hashable, CaseIterable {
+    case home, park, dress, dex, team
+
+    var title: String {
+        switch self {
+        case .home: "Home"
+        case .park: "Park"
+        case .dress: "Dress Up"
+        case .dex: "Pokédex"
+        case .team: "Team"
+        }
+    }
+    var icon: String {
+        switch self {
+        case .home: "house.fill"
+        case .park: "tree.fill"
+        case .dress: "tshirt.fill"
+        case .dex: "book.closed.fill"
+        case .team: "person.3.fill"
+        }
+    }
+}
 
 struct PhoneRoot: View {
     @EnvironmentObject var game: GameStore
@@ -50,27 +71,66 @@ struct PhoneRoot: View {
         if !pair.seeded {
             WaitingForWatch()
         } else {
-            TabView(selection: $tab) {
-                PhoneHome()
-                    .tabItem { Label("Home", systemImage: "house.fill") }
-                    .tag(PhoneTab.home)
-                ParkView()
-                    .tabItem { Label("Park", systemImage: "tree.fill") }
-                    .tag(PhoneTab.park)
-                DressUpView()
-                    .tabItem { Label("Dress Up", systemImage: "tshirt.fill") }
-                    .tag(PhoneTab.dress)
-                NavigationStack { DexView() }
-                    .tabItem { Label("Pokédex", systemImage: "book.closed.fill") }
-                    .tag(PhoneTab.dex)
-                NavigationStack { PhoneTeam() }
-                    .tabItem { Label("Team", systemImage: "person.3.fill") }
-                    .tag(PhoneTab.team)
+            // one page at a time over the games' menu bar (a page you leave stops,
+            // so the Park and the home scene don't run unseen)
+            VStack(spacing: 0) {
+                Group {
+                    switch tab {
+                    case .home: PhoneHome()
+                    case .park: ParkView()
+                    case .dress: DressUpView()
+                    case .dex: NavigationStack { DexView() }
+                    case .team: NavigationStack { PhoneTeam() }
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                MenuBar(tab: $tab)
             }
-            .tint(Color(hex: 0xF0507A))
+            .ignoresSafeArea(.keyboard)
+            .tint(BW.cursor)
             .fullScreenCover(isPresented: .constant(game.state.awaitingStarter)) {
                 StarterView()
             }
+        }
+    }
+}
+
+/// The menu along the bottom: a dark band of buttons, the page you're on in a
+/// light window with the orange-red frame.
+struct MenuBar: View {
+    @Binding var tab: PhoneTab
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(PhoneTab.allCases, id: \.self) { t in
+                let on = t == tab
+                Button {
+                    if !on { Haptics.play(1) }
+                    tab = t
+                } label: {
+                    VStack(spacing: 2) {
+                        Image(systemName: t.icon).font(.system(size: 18, weight: .bold))
+                        Text(t.title).font(.bw(10, .heavy)).lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .bwText(on ? .light : .dark)
+                    .background {
+                        if on { Color.clear.bwPanel(.light, selected: true, radius: 10) }
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(t.title)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.top, 8)
+        .padding(.bottom, 4)
+        .background {
+            LinearGradient(colors: [BW.slate, BW.night], startPoint: .top, endPoint: .bottom)
+                .overlay(alignment: .top) { Rectangle().fill(BW.rim).frame(height: 2) }
+                .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.12)).frame(height: 1).offset(y: 2) }
+                .ignoresSafeArea(edges: .bottom)
         }
     }
 }
@@ -84,24 +144,24 @@ struct WaitingForWatch: View {
     var body: some View {
         VStack(spacing: 18) {
             Spacer()
-            Image(systemName: "applewatch.radiowaves.left.and.right")
-                .font(.system(size: 64))
-                .foregroundStyle(Color(hex: 0xF0507A))
+            BWIcon(systemName: "applewatch.radiowaves.left.and.right", tint: BW.blue, size: 96)
                 .symbolEffect(.pulse)
-            Text("Bring your team over")
-                .font(.title2.bold())
-            Text(pair.counterpartInstalled
-                 ? "Open TamaPoke on your Apple Watch. Your Pokémon come over to the iPhone, and from then on both play the same game."
-                 : "Install TamaPoke on your Apple Watch (from the Watch app on this iPhone), then open it.")
-                .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 32)
-            ProgressView()
+            BWBand(title: "Bring your team over", icon: "arrow.left.arrow.right")
+                .padding(.horizontal, 24)
+            BWMessage(text: pair.counterpartInstalled
+                      ? "Open TamaPoke on your Apple Watch. Your Pokémon come over to the iPhone, and from then on both play the same game."
+                      : "Install TamaPoke on your Apple Watch (from the Watch app on this iPhone), then open it.",
+                      more: true)
+                .padding(.horizontal, 24)
+            ProgressView().tint(.white)
             Spacer()
             Button("Start a new game on this iPhone") { confirmNew = true }
-                .font(.footnote)
+                .font(.bw(14, .semibold))
+                .foregroundStyle(BW.faint)
                 .padding(.bottom, 24)
         }
+        .frame(maxWidth: .infinity)
+        .background(BWBackground())
         .confirmationDialog("Start a new game here?", isPresented: $confirmNew, titleVisibility: .visible) {
             Button("Start a new game", role: .destructive) { pair.startWithoutWatch() }
         } message: {
@@ -118,16 +178,20 @@ struct PhoneHome: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 12) {
+            VStack(spacing: 10) {
+                // the scene in a dark frame, like a screen
                 HomeView()
-                    .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous).stroke(.white.opacity(0.1)))
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .padding(5)
+                    .bwPanel(.dark, radius: 22)
                     .padding(.horizontal, 12)
                 CareView(tab: .constant(.home))
-                    .frame(height: 176)
+                    .scrollDisabled(true)
+                    .frame(height: 228)
                     .padding(.horizontal, 12)
             }
             .padding(.top, 4)
+            .background(BWBackground())
             .toolbar(.hidden, for: .navigationBar)
         }
     }
