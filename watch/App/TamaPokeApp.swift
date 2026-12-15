@@ -63,6 +63,14 @@ struct RootView: View {
         .fullScreenCover(isPresented: .constant(game.state.awaitingStarter)) {
             StarterView()
         }
+        #if DEBUG
+        .overlay(alignment: .topLeading) {
+            // UI tests read which pet is selected from here
+            Text("slot \(game.activeSlot) tab \(tab.rawValue)")
+                .font(.system(size: 1)).opacity(0.01)
+                .accessibilityIdentifier("debugState")
+        }
+        #endif
     }
 }
 

@@ -20,31 +20,37 @@ struct HomeView: View {
             let inset = geo.safeAreaInsets
             let full = CGSize(width: geo.size.width + inset.leading + inset.trailing,
                               height: geo.size.height + inset.top + inset.bottom)
-            ScrollView(.horizontal) {
-                LazyHStack(spacing: 0) {
-                    ForEach(0...game.team.count, id: \.self) { i in
-                        Group {
-                            if i < game.team.count {
-                                petPage(i, inset: inset)
-                            } else {
-                                TeamCard(inset: inset)
-                            }
+            // a paged TabView, not a ScrollView: a horizontal ScrollView takes the
+            // Digital Crown (which should page down to Care) and restarts at its
+            // first page whenever Home comes back on screen
+            TabView(selection: Binding(get: { page ?? game.activeSlot }, set: { page = $0 })) {
+                ForEach(0...game.team.count, id: \.self) { i in
+                    Group {
+                        if i < game.team.count {
+                            petPage(i, inset: inset)
+                        } else {
+                            TeamCard(inset: inset)
                         }
-                        .frame(width: full.width, height: full.height)
-                        .clipped()
-                        .id(i)
                     }
+                    .frame(width: full.width, height: full.height)
+                    .clipped()
+                    .ignoresSafeArea()
+                    .tag(i)
                 }
-                .scrollTargetLayout()
             }
-            .scrollTargetBehavior(.paging)
-            .scrollPosition(id: $page)
-            .scrollIndicators(.hidden)
+            .tabViewStyle(.page(indexDisplayMode: .never))
             .ignoresSafeArea()
             .overlay(alignment: .bottom) {
                 PageDots(count: game.team.count, current: page ?? game.activeSlot)
                     .offset(y: inset.bottom > 4 ? inset.bottom / 2 : 0)
             }
+            #if DEBUG
+            .overlay(alignment: .topTrailing) {
+                Text("page \(page.map(String.init) ?? "nil")")  // UI tests
+                    .font(.system(size: 1)).opacity(0.01)
+                    .accessibilityIdentifier("debugPage")
+            }
+            #endif
         }
         .toolbar(.hidden, for: .navigationBar)
         .sheet(item: $dialog) { d in DecisionSheet(kind: d) }
