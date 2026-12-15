@@ -52,10 +52,10 @@ struct ParkView: View {
 
     // MARK: drawing
 
-    /// How big a Pokémon is drawn at depth z: as on the home screen, a little
-    /// smaller so six fit, in half steps so the pixels stay even.
+    /// How big a Pokémon is drawn at depth z: every one the same height, as on
+    /// the home screen (a bit smaller, so six fit), shrinking smoothly with distance.
     private func zoom(_ idle: SpriteAnimation, _ f: ParkField, z: Double) -> CGFloat {
-        max(0.5, (PetStage.scale(for: idle, stageHeight: f.size.height) * 0.62 * f.scale(z) * 2).rounded() / 2)
+        PetStage.scale(for: idle, stageHeight: f.size.height) * 0.66 * f.scale(z)
     }
 
     private func walker(_ s: Park.Snapshot, _ f: ParkField, now: Date) -> some View {

@@ -126,9 +126,15 @@ struct PetStage: View {
     /// Points per sprite pixel, from the idle pose so every action keeps one size.
     /// Multiples of 0.5 pt = whole device pixels on a 2x screen: crisp pixel art.
     static func scale(for idle: SpriteAnimation, stageHeight: CGFloat) -> CGFloat {
-        let body = CGFloat(max(8, idle.footRow - idle.topRow))
-        let s = (stageHeight * 0.3) / body
-        return (min(3.5, max(1, s)) * 2).rounded() / 2
+        // every Pokémon looks the same size, whatever its sprite's: by the area it
+        // covers (height alone made squat ones like Eevee look big next to
+        // Pikachu's tall ears). No rounding to half steps and no 3.5× cap: both
+        // left some smaller than others.
+        let h = CGFloat(max(8, idle.footRow - idle.topRow))
+        let w = idle.bodyWidth > 0 ? CGFloat(max(8, idle.bodyWidth)) : h
+        // as tall as before for a typical upright one (about 4 wide to 5 tall)
+        let body = (h * w).squareRoot() * 1.12
+        return min(8, max(0.5, stageHeight * 0.3 / body))
     }
 
     @ViewBuilder

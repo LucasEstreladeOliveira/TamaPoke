@@ -86,7 +86,7 @@ struct DexDetail: View {
             VStack(spacing: 6) {
                 TimelineView(.animation(minimumInterval: 1.0 / 12)) { tl in
                     if let set = sprites.sprite(dex, shiny: shiny), let a = set.animation(.idle) {
-                        let k = min(3, PetStage.scale(for: a, stageHeight: 200))
+                        let k = PetStage.scale(for: a, stageHeight: 170)
                         Image(decorative: a.frame(at: tl.date.timeIntervalSinceReferenceDate), scale: 1)
                             .resizable().interpolation(.none)
                             .frame(width: a.size.width * k, height: a.size.height * k)

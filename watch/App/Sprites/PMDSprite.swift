@@ -48,6 +48,7 @@ struct SpriteAnimation: Sendable {
     let size: CGSize         // frame size in sprite pixels
     let footRow: Int         // lowest opaque row (+1) across frames, to stand on the ground
     let topRow: Int          // highest opaque row across frames
+    var bodyWidth = 0        // opaque columns across frames (0: not measured)
 
     var cycle: Double { durations.reduce(0, +) }
 
@@ -177,16 +178,17 @@ enum PMDDecoder {
             guard let f = sheet.cropping(to: CGRect(x: i * fw, y: r * fh, width: fw, height: fh)) else { return nil }
             frames.append(f)
         }
-        let (top, foot) = opaqueRows(frames, width: fw, height: fh)
+        let (top, foot, width) = opaqueRows(frames, width: fw, height: fh)
         return SpriteAnimation(frames: frames,
                                durations: anim.durations.prefix(n).map(seconds),
                                size: CGSize(width: fw, height: fh),
-                               footRow: foot, topRow: top)
+                               footRow: foot, topRow: top, bodyWidth: width)
     }
 
-    /// Topmost and bottommost (+1) rows with an opaque pixel in any frame.
-    static func opaqueRows(_ frames: [CGImage], width: Int, height: Int) -> (Int, Int) {
-        var top = height, foot = 0
+    /// Topmost and bottommost (+1) rows with an opaque pixel in any frame, and
+    /// how many columns wide the opaque part is.
+    static func opaqueRows(_ frames: [CGImage], width: Int, height: Int) -> (Int, Int, Int) {
+        var top = height, foot = 0, left = width, right = 0
         let bytesPerRow = width * 4
         var buf = [UInt8](repeating: 0, count: bytesPerRow * height)
         let space = CGColorSpaceCreateDeviceRGB()
@@ -203,10 +205,13 @@ enum PMDDecoder {
                 var any = false
                 let base = y * bytesPerRow
                 var x = 3
-                while x < bytesPerRow { if buf[base + x] >= 128 { any = true; break }; x += 4 }
+                while x < bytesPerRow {
+                    if buf[base + x] >= 128 { any = true; left = min(left, x / 4); right = max(right, x / 4 + 1) }
+                    x += 4
+                }
                 if any { top = min(top, y); foot = max(foot, y + 1) }
             }
         }
-        return top >= foot ? (0, height) : (top, foot)
+        return top >= foot ? (0, height, width) : (top, foot, right - left)
     }
 }

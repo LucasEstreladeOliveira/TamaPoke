@@ -65,7 +65,7 @@ struct BathView: View {
     // MARK: the Pokémon (same stage as petting)
 
     private func layout(_ idle: SpriteAnimation, size: CGSize) -> (feet: CGPoint, k: CGFloat, body: CGRect) {
-        let k = max(1, (PetStage.scale(for: idle, stageHeight: size.height) * 1.6 * 2).rounded() / 2)
+        let k = PetStage.scale(for: idle, stageHeight: size.height) * 1.6
         let feet = CGPoint(x: size.width / 2, y: size.height * 0.8)
         let h = CGFloat(max(8, idle.footRow - idle.topRow)) * k
         let w = max(h * 0.9, 50)

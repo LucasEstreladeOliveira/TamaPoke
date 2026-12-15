@@ -100,7 +100,8 @@ struct FetchView: View {
         let (anim, t) = fetch.petAnimation(now: now)
         let idle = fetch.poses![.idle]![0]
         let s = f.scale(fetch.petZ)
-        let k = max(0.5, (PetStage.scale(for: idle, stageHeight: f.size.height) * s * 2).rounded() / 2)
+        // smoothly with distance: rounding to half steps made it jump as it ran
+        let k = max(0.5, PetStage.scale(for: idle, stageHeight: f.size.height) * s)
         let feet = f.ground(z: fetch.petZ, x: fetch.petX)
         let centreY = feet.y - (CGFloat(idle.footRow) - idle.size.height / 2) * k
         return ZStack {
