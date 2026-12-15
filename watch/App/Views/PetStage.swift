@@ -54,7 +54,8 @@ struct PetStage: View {
             if p > 0.88 { return Pose(dex: cur, action: .hop) }
             let q = (p - 0.12) / 0.76
             let period = 0.6 - 0.5 * q
-            let old = Int(t / period) % 2 == 0
+            // remainder first: t / period passes Int.max on the watch, where Int is 32-bit
+            let old = (t / period).truncatingRemainder(dividingBy: 2) < 1
             return Pose(dex: old ? Int(s.prevSpecies) : cur, action: .idle, silhouette: true)
         }
         if s.ceremony != 0 {

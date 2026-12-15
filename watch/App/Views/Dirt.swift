@@ -38,7 +38,7 @@ enum DirtArt {
             var z = s
             z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
             z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
-            return Double((z ^ (z >> 31)) >> 11) / Double(1 << 53)
+            return Double((z ^ (z >> 31)) >> 11) * 0x1p-53   // not 1 << 53: Int is 32-bit on the watch
         }
     }
 

@@ -43,7 +43,7 @@ struct SceneBackground: View {
                 if let clouds = SceneArt.image(name + "_clouds") {
                     TimelineView(.periodic(from: .now, by: dimmed ? 3600 : 2)) { tl in  // still while dimmed
                         // one pixel every 2 s: a full loop in about 7 minutes
-                        let step = dimmed ? 0 : Int(tl.date.timeIntervalSinceReferenceDate / 2)
+                        let step = dimmed ? 0 : Int((tl.date.timeIntervalSinceReferenceDate / 2).truncatingRemainder(dividingBy: 1_000_000))
                         let shift = CGFloat(step % Int(SceneArt.cloudWidth)) * p
                         let stripW = SceneArt.cloudWidth * p
                         HStack(spacing: 0) {
