@@ -25,6 +25,12 @@ void blend_fill(Screen *s, int x, int y, int w, int h, px c, int alpha);       /
 // A window like the games' menus: a rim, a fill whose top half is `top` and bottom half
 // `bottom`, and a 1 px `line` just inside the rim.
 void window(Screen *s, int x, int y, int w, int h, px top, px bottom, px rim, px line);
+// A panel like the games' party menu: corners cut at 45° (deeper at the top left and
+// bottom right), a dark `edge`, a bright `rim`, a `line` inside it, and a fill that
+// fades from `top` to `bottom` with a lighter facet across its left part.
+void plate(Screen *s, int x, int y, int w, int h, px top, px bottom, px edge, px rim, px line);
+// Just the outline of that shape, 1 px.
+void plate_outline(Screen *s, int x, int y, int w, int h, px c);
 // Diagonal stripes (rising to the right) of colour c, `thick` px every `gap` px.
 void stripes(Screen *s, int x, int y, int w, int h, px c, int gap, int thick);
 

@@ -265,3 +265,60 @@ void chevron(Screen *s, int x, int y, int w, int h, int depth, px top, px bottom
             fill(s, x + in + 1, y + j, w - 2 * in - 2, 1, mix(top, bottom, j - 1, h > 3 ? h - 3 : 1));
     }
 }
+
+// A row's insets in a shape with corners cut at 45°: `a` px off the top left and
+// bottom right, `b` px off the other two.
+static void cut_row(int j, int h, int a, int b, int *l, int *r)
+{
+    int up = j, down = h - 1 - j;
+    int L = a - up > b - down ? a - up : b - down;
+    int R = b - up > a - down ? b - up : a - down;
+    *l = L > 0 ? L : 0;
+    *r = R > 0 ? R : 0;
+}
+
+void plate(Screen *s, int x, int y, int w, int h, px top, px bottom, px edge, px rim, px line)
+{
+    int a = h >= 30 ? 7 : h >= 18 ? 5 : h >= 12 ? 4 : 2, b = a > 4 ? 2 : 1;
+    for (int k = 0; k < 4 && 2 * k < h && 2 * k < w; k++) {
+        int ka = a - (k * 3 + 2) / 5, kb = b - (k * 3 + 2) / 5;
+        int kx = x + k, ky = y + k, kw = w - 2 * k, kh = h - 2 * k;
+        if (ka < 0) ka = 0;
+        if (kb < 0) kb = 0;
+        for (int j = 0; j < kh; j++) {
+            int l, r;
+            cut_row(j, kh, ka, kb, &l, &r);
+            if (k < 3) {
+                fill(s, kx + l, ky + j, kw - l - r, 1, k == 0 ? edge : k == 1 ? rim : line);
+                continue;
+            }
+            // the fill, a little lighter on a facet slanting across its left part
+            px c = mix(top, bottom, j, kh > 1 ? kh - 1 : 1);
+            int facet = kw * 2 / 5 + (kh - j) / 2 - l;
+            if (facet > kw - l - r)
+                facet = kw - l - r;
+            if (facet < 0)
+                facet = 0;
+            fill(s, kx + l, ky + j, facet, 1, mix(c, 0xFFFF, 1, 12));
+            fill(s, kx + l + facet, ky + j, kw - l - r - facet, 1, c);
+        }
+    }
+}
+
+void plate_outline(Screen *s, int x, int y, int w, int h, px c)
+{
+    int a = h >= 30 ? 7 : h >= 18 ? 5 : h >= 12 ? 4 : 2, b = a > 4 ? 2 : 1;
+    for (int j = 0; j < h; j++) {
+        int l, r;
+        cut_row(j, h, a, b, &l, &r);
+        if (j == 0 || j == h - 1) {
+            fill(s, x + l, y + j, w - l - r, 1, c);
+            continue;
+        }
+        int pl, pr;   // reach back to the row above where a cut steps in
+        cut_row(j - 1, h, a, b, &pl, &pr);
+        int lw = pl - l > 1 ? pl - l : 1, rw = pr - r > 1 ? pr - r : 1;
+        fill(s, x + l, y + j, lw, 1, c);
+        fill(s, x + w - r - rw, y + j, rw, 1, c);
+    }
+}

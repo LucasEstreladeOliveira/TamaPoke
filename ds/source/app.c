@@ -19,45 +19,48 @@
 #include "store.h"
 
 // ---- look --------------------------------------------------------------------
-// The watch and iPhone apps' look (watch/App/Views/BWStyle.swift), after the menus
-// of Pokémon Black and White: a dark room with fine diagonal stripes, two-tone
-// windows with a dark rim and a light line inside it, text with a drop shadow, an
-// orange-red frame for what's picked, dark title bands, HP-style bars.
+// After the party screen of Pokémon Black and White: a dark navy room ruled with a
+// grid, panels with their corners cut, a bright cyan rim and a blue fill with a
+// lighter facet; the one you're on lights up sky blue. White letters with a dark
+// shadow, green HP bars.
 
 // the room
-#define NIGHT RGB(0x1C, 0x20, 0x29)
-#define STRIPE RGB(0x26, 0x2B, 0x37)
-// windows: light (text, menus) and dark (headers, name plates)
-#define PAPER RGB(0xF8, 0xF8, 0xF8)
-#define PAPER2 RGB(0xE4, 0xE5, 0xEA)
-#define SLATE RGB(0x43, 0x48, 0x57)
-#define SLATE2 RGB(0x35, 0x39, 0x46)
-#define RIM RGB(0x20, 0x22, 0x29)
-#define SLATE_LINE RGB(0x5C, 0x61, 0x6F)   // white at 0.16 over SLATE
+#define NIGHT RGB(0x10, 0x24, 0x3C)
+#define NIGHT2 RGB(0x0A, 0x18, 0x2C)
+#define GRID RGB(0x1C, 0x3A, 0x5A)
+#define GRID_DOT RGB(0x2C, 0x54, 0x7C)
+// panels: blue (most things), deep (name plates, headers), sky (the one you're on)
+#define PAPER RGB(0x22, 0x58, 0x8E)
+#define PAPER2 RGB(0x16, 0x3E, 0x6A)
+#define SKY RGB(0x78, 0xCC, 0xF8)
+#define SKY2 RGB(0x40, 0xA0, 0xE0)
+#define SLATE RGB(0x16, 0x36, 0x5C)
+#define SLATE2 RGB(0x0E, 0x26, 0x44)
+#define RIM RGB(0x06, 0x10, 0x20)          // the dark edge round everything
+#define CYAN RGB(0x58, 0xD0, 0xF8)         // a panel's rim
+#define CYAN_D RGB(0x30, 0x88, 0xC0)       // the line inside it, and dividers
+#define SLATE_LINE RGB(0x24, 0x5C, 0x8C)   // a deep panel's line
+#define LINE CYAN_D
 // text
-#define INK RGB(0x3E, 0x3E, 0x48)
-#define INK_SH RGB(0xC9, 0xCA, 0xD2)
-#define CHALK RGB(0xFF, 0xFF, 0xFF)
-#define CHALK_SH RGB(0x15, 0x17, 0x1C)
-#define MUTED RGB(0x6C, 0x6E, 0x7C)   // secondary text on a light window
-#define FAINT RGB(0x8A, 0x8C, 0x98)   // secondary text on the dark room
-#define DIM_CHALK RGB(0xB4, 0xB6, 0xC2)
+#define INK RGB(0xFF, 0xFF, 0xFF)
+#define INK_SH RGB(0x10, 0x20, 0x34)
+#define CHALK INK
+#define CHALK_SH INK_SH
+#define MUTED RGB(0xA8, 0xCC, 0xEC)   // secondary text on a panel
+#define FAINT RGB(0x88, 0xA8, 0xC8)   // secondary text on the room
+#define DIM_CHALK RGB(0xB8, 0xD4, 0xF0)
 // accents
-#define CURSOR RGB(0xF0, 0x70, 0x2E)
-#define BLUE RGB(0x3F, 0x8F, 0xD8)
-#define ACCENT RGB(0xE0, 0x48, 0x3A)   // red: warnings
-#define GOLD RGB(0xF0, 0xB8, 0x28)
-#define PINK RGB(0xF0, 0x50, 0x7A)
-#define GOOD RGB(0x48, 0xC0, 0x60)
-#define UPC ACCENT
-#define DOWNC BLUE
+#define CURSOR CYAN
+#define BLUE RGB(0x58, 0xB8, 0xF8)
+#define ACCENT RGB(0xF0, 0x58, 0x48)   // red: warnings
+#define GOLD RGB(0xF8, 0xD0, 0x38)
+#define PINK RGB(0xF8, 0x68, 0x70)
+#define GOOD RGB(0x58, 0xD8, 0x58)
+#define UPC RGB(0xFF, 0x88, 0x70)
+#define DOWNC RGB(0x70, 0xC0, 0xFF)
 #define WHITE RGB(255, 255, 255)
 #define BLACK RGB(0, 0, 0)
-#define BAR_BG RGB(0x50, 0x52, 0x5C)
-// the box wallpaper
-#define TEAL_A RGB(132, 210, 196)
-#define TEAL_B RGB(78, 166, 156)
-#define TEAL_L RGB(170, 228, 216)
+#define BAR_BG RGB(0x18, 0x28, 0x38)
 
 #define TAB_H 14
 
@@ -70,8 +73,14 @@ static void room(Screen *s, int y, int h)
 {
     if (!room_px && (room_px = malloc(sizeof(px) * SW * SH)) != NULL) {
         Screen *tmp = (Screen *)room_px;   // a Screen is just its pixels
-        fill(tmp, 0, 0, SW, SH, NIGHT);
-        stripes(tmp, 0, 0, SW, SH, STRIPE, 7, 2);
+        vgrad(tmp, 0, 0, SW, SH, NIGHT, NIGHT2);
+        for (int g = 11; g < SW; g += 26)
+            fill(tmp, g, 0, 1, SH, GRID);
+        for (int g = 7; g < SH; g += 26)
+            fill(tmp, 0, g, SW, 1, GRID);
+        for (int gx = 11; gx < SW; gx += 26)
+            for (int gy = 7; gy < SH; gy += 26)
+                fill(tmp, gx - 1, gy - 1, 3, 3, GRID_DOT);
     }
     if (y < 0) { h += y; y = 0; }
     if (y + h > SH) h = SH - y;
@@ -83,26 +92,25 @@ static void room(Screen *s, int y, int h)
         fill(s, 0, y, SW, h, NIGHT);
 }
 
-// A window, light or dark; `selected` puts the orange-red frame around it.
+// A panel, blue or deep; `selected` lights it up sky blue.
 static void win(Screen *s, int x, int y, int w, int h, int tone, int selected)
 {
     if (selected)
-        panel(s, x - 2, y - 2, w + 4, h + 4, 3, CURSOR, CURSOR);
-    if (tone == LIGHT)
-        window(s, x, y, w, h, PAPER, PAPER2, RIM, WHITE);
+        plate(s, x, y, w, h, SKY, SKY2, RIM, WHITE, RGB(0x98, 0xE0, 0xFF));
+    else if (tone == LIGHT)
+        plate(s, x, y, w, h, PAPER, PAPER2, RIM, CYAN, CYAN_D);
     else
-        window(s, x, y, w, h, SLATE, SLATE2, RIM, SLATE_LINE);
+        plate(s, x, y, w, h, SLATE, SLATE2, RIM, CYAN_D, SLATE_LINE);
 }
 
 // An empty place for something (a party slot with nobody in it).
 static void hollow(Screen *s, int x, int y, int w, int h)
 {
-    panel(s, x, y, w, h, 3, RIM, RIM);
-    blend_fill(s, x + 2, y + 2, w - 4, h - 4, SLATE, 6);
+    blend_fill(s, x + 3, y + 3, w - 6, h - 6, RIM, 6);
+    plate_outline(s, x, y, w, h, SLATE_LINE);
 }
 
-// Text the way the games write it: dark with a light shadow on a light window,
-// white with a dark shadow on a dark one.
+// White letters with a dark shadow, as everything is written.
 static int ink(Screen *s, int x, int y, const char *str, int scale)
 {
     return text_sh(s, x, y, str, INK, INK_SH, scale);
@@ -123,29 +131,43 @@ static int chalk_fit(Screen *s, int x, int y, const char *str, int scale, int ma
     return text_fit_sh(s, x, y, str, CHALK, CHALK_SH, scale, max_w);
 }
 
-// A section's title: a dark band with a coloured tab at its start and stripes at
-// its end; `right` (if any) in grey before the stripes.
+// A section's title: a deep band with a cyan rule under it, a coloured tab at its
+// start and stripes at its end; `right` (if any) before the stripes.
 static void band(Screen *s, int x, int y, int w, int h, const char *title, px tint, const char *right)
 {
     vgrad(s, x, y, w, h, SLATE, SLATE2);
+    fill(s, x, y, w, 1, SLATE_LINE);
+    fill(s, x, y + h - 2, w, 1, CYAN);
     fill(s, x, y + h - 1, w, 1, RIM);
-    fill(s, x, y, w, 1, mix(SLATE, WHITE, 2, 16));
-    for (int j = 0; j < h - 1; j++)   // the tab, slanting in
-        fill(s, x, y + j, 8 - j * 4 / (h - 1), 1, tint);
-    stripes(s, x + w - 26, y + 1, 24, h - 2, mix(SLATE, WHITE, 2, 16), 5, 2);
-    int ty = y + (h - 8) / 2;
+    for (int j = 0; j < h - 2; j++)   // the tab, slanting in
+        fill(s, x, y + j, 8 - j * 4 / (h - 2), 1, tint);
+    stripes(s, x + w - 26, y + 1, 24, h - 3, SLATE_LINE, 5, 2);
+    int ty = y + (h - 9) / 2;
     int tx = chalk(s, x + 12, ty, title, 1);
     if (right)
         text_fit(s, x + w - 30 - text_w(right, 1), ty, right, DIM_CHALK, 1, x + w - 30 - tx - 8);
 }
 
-// A small label in a coloured pill (like the HP tag).
+// A small label in a coloured pill.
 static int tag(Screen *s, int x, int y, const char *str, px c)
 {
     int w = text_w(str, 1) + 6;
     panel(s, x, y, w, 10, 2, c, c);
     text(s, x + 3, y + 1, str, RIM, 1);
     return x + w;
+}
+
+// The games' "HP" label: yellow letters on a dark pill.
+static int hp_label(Screen *s, int x, int y)
+{
+    panel(s, x, y, 15, 7, 1, RIM, RIM);
+    // a 3x5 "HP", drawn by hand: the font's letters are too tall for the pill
+    static const char *HP[5] = { "#.#.##.", "#.#.#.#", "###.##.", "#.#.#..", "#.#.#.." };
+    for (int j = 0; j < 5; j++)
+        for (int i = 0; i < 7; i++)
+            if (HP[j][i] == '#')
+                fill(s, x + 4 + i, y + 1 + j, 1, 1, GOLD);
+    return x + 15;
 }
 
 // An HP-style bar: a dark frame holding a two-tone fill, green, yellow then red as
@@ -166,14 +188,14 @@ static void hp_bar(Screen *s, int x, int y, int w, int h, int num, int den, px c
         f = c;
         shine = mix(c, WHITE, 7, 16);
     } else if (num * 2 > den) {
-        f = RGB(0x40, 0xC0, 0x58), shine = RGB(0x88, 0xF0, 0xA0);
+        f = RGB(0x38, 0xC8, 0x48), shine = RGB(0x80, 0xF8, 0x78);
     } else if (num * 5 > den) {
         f = RGB(0xE8, 0xB0, 0x20), shine = RGB(0xF8, 0xE0, 0x70);
     } else {
         f = RGB(0xE0, 0x48, 0x30), shine = RGB(0xF8, 0x90, 0x78);
     }
     if (fw > 0) {
-        int sh = (h - 2) * 35 / 100;
+        int sh = (h - 2) * 45 / 100;
         fill(s, x + 1, y + 1, fw, h - 2, f);
         fill(s, x + 1, y + 1, fw, sh < 1 ? 1 : sh, shine);
     }
@@ -183,8 +205,8 @@ static void hp_bar(Screen *s, int x, int y, int w, int h, int num, int den, px c
 static void command(Screen *s, int x, int y, int w, int h, const char *label, px tint, int selected)
 {
     win(s, x, y, w, h, LIGHT, selected);
-    fill(s, x + 5, y + 4, 3, h - 8, tint);
-    ink_fit(s, x + 13, y + (h - 8) / 2, label, 1, w - 18);
+    fill(s, x + 9, y + 5, 3, h - 10, tint);
+    ink_fit(s, x + 16, y + (h - 8) / 2, label, 1, w - 22);
 }
 #define SMALL 28          // box icons (server.py PORTRAIT_SMALL)
 #define BIG 40            // details, shown twice as big
@@ -497,7 +519,7 @@ static void draw_mon(Screen *s, int cx, int foot, int species, int shiny, const 
 
 static void initials(Screen *s, int x, int y, int size, const char *name)
 {
-    panel(s, x, y, size, size, 2, PAPER2, INK_SH);
+    panel(s, x, y, size, size, 2, SLATE2, LINE);
     char two[3] = { name[0], name[0] ? name[1] : 0, 0 };
     text_center(s, x + size / 2, y + size / 2 - (size >= 60 ? 8 : 4), two, MUTED, size >= 60 ? 2 : 1);
 }
@@ -522,7 +544,7 @@ static void draw_big(Screen *s, int x, int y, int scale, int species, int shiny,
 
 static void draw_egg(Screen *s, int x, int y, int size)
 {
-    panel(s, x, y, size, size, 2, PAPER2, INK_SH);
+    panel(s, x, y, size, size, 2, SLATE2, LINE);
     int w = size * 9 / 16, h = size * 11 / 16;
     int ex = x + (size - w) / 2, ey = y + (size - h) / 2 + 1;
     panel(s, ex, ey, w, h, 3, RGB(250, 246, 226), RGB(190, 176, 120));
@@ -553,7 +575,7 @@ static void busy(const char *msg, int pct)
         // a little stepping dot, so it doesn't look stuck
         int k = (int)(plat_ms() / 200 % 6);
         for (int i = 0; i < 6; i++)
-            panel(s, 106 + i * 8, 107, 5, 5, 1, i == k ? CURSOR : INK_SH, i == k ? CURSOR : INK_SH);
+            panel(s, 106 + i * 8, 107, 5, 5, 1, i == k ? CURSOR : SLATE_LINE, i == k ? CURSOR : SLATE_LINE);
     }
     plat_present();
     busy_drawn = plat_ms();
@@ -1088,7 +1110,8 @@ static void hint(Screen *s, const char *str)
 // The 80x80 portrait in a dark rim.
 static void portrait_frame(Screen *s, int x, int y, int species, int shiny, const char *name, int egg)
 {
-    panel(s, x, y, 82, 82, 2, RIM, RIM);
+    panel(s, x - 1, y - 1, 84, 84, 3, RIM, RIM);
+    panel(s, x, y, 82, 82, 2, SLATE2, CYAN);
     if (egg)
         draw_egg(s, x + 1, y + 1, 80);
     else
@@ -1141,7 +1164,7 @@ static void move_card(Screen *s, int x, int y, const Mon *m, int i)
             pc = RGB(248, 216, 80);
     }
     char v[16];
-    text(s, bx + 46, by + 1, "PP", INK_SH, 1);
+    text(s, bx + 46, by + 1, "PP", GOLD, 1);
     if (max)
         snprintf(v, sizeof(v), "%d/%d", pp, max);
     else
@@ -1192,11 +1215,11 @@ static void top_mon(Screen *s, const Mon *m)
         snprintf(v, sizeof(v), "%s%s", STAT_NAMES[i], i == m->nat_up ? "\x1e" : i == m->nat_down ? "\x1f" : "");
         text_sh(s, cx0 + (i + 1) * cw - 4 - text_w(v, 1), py + 3, v, c, INK_SH, 1);
     }
-    fill(s, lx0, py + 11, SW - 20, 1, INK_SH);
+    fill(s, lx0, py + 11, SW - 20, 1, LINE);
     for (int r = 0; r < 4; r++) {
         int y = py + 13 + r * 8;
         if (r == 3)
-            fill(s, lx0 - 2, y - 1, SW - 16, 9, mix(PAPER2, CURSOR, 3, 16));
+            fill(s, lx0 - 2, y - 1, SW - 16, 9, mix(PAPER2, CYAN, 4, 16));
         text(s, lx0, y, ROWS[r], MUTED, 1);
         for (int i = 0; i < 6; i++) {
             int val = r == 0 ? m->base[i] : r == 1 ? m->ivs[i] : r == 2 ? m->evs[i] : m->stats[i];
@@ -1206,7 +1229,7 @@ static void top_mon(Screen *s, const Mon *m)
             if (r == 0)
                 text(s, vx, y, v, MUTED, 1);
             else
-                text_sh(s, vx, y, v, (r == 1 && val == 31) ? RGB(0x2C, 0x98, 0x44) : INK, INK_SH, 1);
+                text_sh(s, vx, y, v, (r == 1 && val == 31) ? GOOD : INK, INK_SH, 1);
         }
     }
 }
@@ -1445,7 +1468,7 @@ static void ball_icon(Screen *s, int x, int y)
         for (int i = 0; i < 7; i++) {
             char c = B[j][i];
             if (c != ' ')
-                fill(s, x + i, y + j, 1, 1, c == '#' ? INK : c == 'R' ? ACCENT : WHITE);
+                fill(s, x + i, y + j, 1, 1, c == '#' ? RIM : c == 'R' ? ACCENT : WHITE);
         }
 }
 
@@ -1474,11 +1497,12 @@ static void dex_list(Screen *s)
         const DexMon *m = &dexl[i];
         int sel = i == dex_sel;
         if (sel) {
-            fill(s, 0, y, SW - 5, DEX_ROW, CURSOR);
-            fill(s, 0, y, SW - 5, 1, mix(CURSOR, WHITE, 6, 16));
-            fill(s, 0, y + DEX_ROW - 1, SW - 5, 1, mix(CURSOR, BLACK, 6, 16));
+            vgrad(s, 0, y, SW - 5, DEX_ROW, SKY, SKY2);
+            fill(s, 0, y, SW - 5, 1, WHITE);
+            fill(s, 0, y + DEX_ROW - 1, SW - 5, 1, RIM);
         } else {
-            fill(s, 0, y, SW - 5, DEX_ROW, r % 2 ? PAPER2 : PAPER);
+            fill(s, 0, y, SW - 5, DEX_ROW, r % 2 ? SLATE2 : SLATE);
+            fill(s, 0, y + DEX_ROW - 1, SW - 5, 1, RIM);
         }
         char no[16];
         snprintf(no, sizeof(no), "%04d", m->dex);
@@ -1506,12 +1530,13 @@ static void dex_list(Screen *s)
 // the orange-red rim, the others in white letters on the dark bar.
 static void menu_strip(Screen *s, int y, int n, const int *xs, const char *const *labels, int on)
 {
-    vgrad(s, 0, y, SW, TAB_H, SLATE, NIGHT);
+    vgrad(s, 0, y, SW, TAB_H, SLATE, NIGHT2);
+    fill(s, 0, y + TAB_H - 2, SW, 1, CYAN_D);
     fill(s, 0, y + TAB_H - 1, SW, 1, RIM);
     for (int i = 0; i < n; i++) {
         int cx = (xs[i] + xs[i + 1]) / 2;
         if (i == on) {
-            window(s, xs[i] + 1, y, xs[i + 1] - xs[i] - 2, TAB_H - 1, PAPER, PAPER2, CURSOR, WHITE);
+            win(s, xs[i] + 1, y, xs[i + 1] - xs[i] - 2, TAB_H, LIGHT, 1);
             ink(s, cx - text_w(labels[i], 1) / 2, y + 3, labels[i], 1);
         } else {
             text_sh(s, cx - text_w(labels[i], 1) / 2, y + 3, labels[i], DIM_CHALK, CHALK_SH, 1);
@@ -1558,7 +1583,7 @@ static void dex_where(Screen *s)
             tag(s, SW - 12 - pw, y + 3, w->phase, phase_col(w->phase));
         }
         ink_fit(s, 12, y + 3, w->place, 1, SW - 30 - pw);
-        text_fit(s, 12, y + 13, w->detail, MUTED, 1, SW - 30);
+        text_fit_sh(s, 12, y + 13, w->detail, i == spot_sel ? INK : MUTED, CHALK_SH, 1, SW - 30);
     }
     if (dent->nspot > SPOT_ROWS) {
         char more[24];
@@ -1591,7 +1616,7 @@ static void dex_evolution(Screen *s)
         char line[80];
         snprintf(line, sizeof(line), "%s > %s", v->aname, v->bname);
         ink_fit(s, 90, y + 4, line, 1, SW - 102);
-        text_wrap(s, 90, y + 15, SW - 102, v->how, MUTED, 9);
+        text_wrap_sh(s, 90, y + 15, SW - 102, v->how, i == evo_sel ? INK : MUTED, CHALK_SH, 9);
     }
 }
 
@@ -1607,11 +1632,11 @@ static void stat_bars(Screen *s, int x, int y, const short *v)
         snprintf(n, sizeof(n), "%d", v[i]);
         text_sh(s, x + 46 - text_w(n, 1), y + i * 9, n, INK, INK_SH, 1);
         px c = v[i] >= 100 ? RGB(0x40, 0xC0, 0x58) : v[i] >= 60 ? RGB(0xE8, 0xB0, 0x20) : RGB(0xE0, 0x48, 0x30);
-        hp_bar(s, x + 52, y + i * 9, 120, 7, v[i] > 200 ? 200 : v[i], 200, c);
+        hp_bar(s, x + 52, y + i * 9, 112, 7, v[i] > 200 ? 200 : v[i], 200, c);
     }
     char t[24];
     snprintf(t, sizeof(t), "%d", total);
-    int tx = tag(s, x + 182, y + 5 * 9 - 1, "Total", GOLD);
+    int tx = tag(s, x + 172, y + 5 * 9 - 1, "Total", GOLD);
     ink(s, tx + 4, y + 5 * 9, t, 1);
 }
 
@@ -1651,7 +1676,7 @@ static void dex_top_list(Screen *s)
                                              : "Not in the wild: it evolves, or comes another way.", MUTED, 9);
     band(s, 6, 96, SW - 12, 14, "Base stats", BLUE, NULL);
     win(s, 6, 112, SW - 12, 63, LIGHT, 0);
-    stat_bars(s, 12, 117, m->stats);
+    stat_bars(s, 16, 117, m->stats);
     hint(s, "A: where to find it, how it evolves");
 }
 
@@ -1920,34 +1945,57 @@ static void card(Screen *s, int x, int y, int w, int h, int selected)
     win(s, x, y, w, h, LIGHT, selected);
 }
 
-// A party (or watch team) slot: the Pokémon standing on a light window, its name
-// and level beside it.
+// A party (or watch team) slot, like the games' party screen: the Pokémon on the
+// left with its level under it, its name and gender, then an HP bar (full: the save
+// keeps a party's HP only while it's out) with its HP. hp < 0: no bar.
 static void team_card(Screen *s, int x, int y, int selected, int species, int shiny, int egg, const char *name,
-                      int level, char gender, const char *note, px note_c)
+                      int level, char gender, int hp, const char *note, px note_c)
 {
     card(s, x, y, 116, 52, selected);
     if (egg)
-        draw_egg(s, x + 6, y + 6, 40);
+        draw_egg(s, x + 7, y + 5, 30);
     else
-        draw_mon(s, x + 26, y + 44, species, shiny, name);
-    int nx = ink_fit(s, x + 52, y + 8, egg ? "Egg" : name, 1, 58);
+        draw_mon(s, x + 22, y + 37, species, shiny, name);
+    int nx = ink_fit(s, x + 42, y + 7, egg ? "Egg" : name, 1, 56);
     if (shiny)
-        text(s, nx + 2, y + 8, "\x0f", GOLD, 1);
+        text_sh(s, nx + 2, y + 7, "\x0f", GOLD, CHALK_SH, 1);
+    if (gender == 'M' || gender == 'F')
+        text_sh(s, x + 104, y + 7, gender_glyph(gender), gender == 'F' ? PINK : BLUE, CHALK_SH, 1);
     if (!egg) {
-        char lv[16];
-        snprintf(lv, sizeof(lv), "%d", level);
-        int lx = tag(s, x + 52, y + 20, "Lv", GOLD);
-        lx = ink(s, lx + 3, y + 21, lv, 1);
-        if (gender == 'M' || gender == 'F')
-            text(s, lx + 4, y + 21, gender_glyph(gender), gender == 'F' ? PINK : BLUE, 1);
+        char v[16];
+        if (hp >= 0) {
+            int bx = hp_label(s, x + 42, y + 19);
+            hp_bar(s, bx + 1, y + 19, x + 108 - bx - 1, 7, hp, hp, 0);
+            snprintf(v, sizeof(v), "%d/%d", hp, hp);
+            text_sh(s, x + 108 - text_w(v, 1), y + 29, v, INK, INK_SH, 1);
+        }
+        snprintf(v, sizeof(v), "Lv.%d", level);
+        ink(s, x + 8, y + 40, v, 1);
     }
     if (note)
-        text(s, x + 52, y + 36, note, note_c, 1);
+        text_sh(s, x + 108 - text_w(note, 1), y + 40, note, note_c, CHALK_SH, 1);
+}
+
+// The thin lines joining the party's slots, as in the games.
+static void party_links(Screen *s, int n)
+{
+    for (int i = 0; i + 1 < n; i++) {
+        int y = TAB_H + 8 + (i / 2) * 58 + 26;
+        if (i % 2 == 0)   // across, left to right
+            fill(s, 124, y, 8, 2, CYAN_D);
+        else              // down, from the right column to the next left one
+            fill(s, 128, y, 2, 58, CYAN_D);
+    }
 }
 
 static void party_cards(Screen *s)
 {
     room(s, TAB_H, SH - TAB_H);
+    int n = 0;
+    for (int i = 0; i < 6; i++)
+        if (st->party[i].used)
+            n = i + 1;
+    party_links(s, n);
     for (int i = 0; i < 6; i++) {
         int x = 8 + (i % 2) * 124, y = TAB_H + 8 + (i / 2) * 58;
         const Mon *m = &st->party[i];
@@ -1956,34 +2004,16 @@ static void party_cards(Screen *s)
             continue;
         }
         team_card(s, x, y, i == sel_party, m->species, m->shiny, m->egg, m->nick, m->level, m->gender,
-                  m->egg || m->can_send ? NULL : "stays", MUTED);
+                  m->stats[0] > 0 ? m->stats[0] : -1, m->egg || m->can_send ? NULL : "stays", MUTED);
     }
 }
 
-// The box wallpaper (a gradient with soft diagonal stripes), drawn once.
-static px *box_wallpaper;
-
 static void box_grid(Screen *s)
 {
-    px *dst = &s->p[TAB_H * SW];
-    if (!box_wallpaper && (box_wallpaper = malloc(sizeof(px) * SW * (SH - TAB_H))) != NULL) {
-        vgrad(s, 0, TAB_H, SW, SH - TAB_H, TEAL_A, TEAL_B);
-        for (int y = TAB_H + 16; y < SH; y++)
-            for (int x = (y * 3) % 24; x < SW; x += 24)
-                for (int k = 0; k < 6 && x + k < SW; k++) {
-                    px *p = &s->p[y * SW + x + k];
-                    *p = (px)(0x8000 | ((((*p & 31) + 2) > 31 ? 31 : (*p & 31) + 2)) |
-                              ((((*p >> 5) & 31) + 2 > 31 ? 31 : ((*p >> 5) & 31) + 2) << 5) |
-                              ((((*p >> 10) & 31) + 2 > 31 ? 31 : ((*p >> 10) & 31) + 2) << 10));
-                }
-        memcpy(box_wallpaper, dst, sizeof(px) * SW * (SH - TAB_H));
-    }
-    if (box_wallpaper)
-        memcpy(dst, box_wallpaper, sizeof(px) * SW * (SH - TAB_H));
-    else
-        vgrad(s, 0, TAB_H, SW, SH - TAB_H, TEAL_A, TEAL_B);
+    room(s, TAB_H, SH - TAB_H);
     // the box name on a dark band, with arrows
     vgrad(s, 0, TAB_H, SW, 16, SLATE, SLATE2);
+    fill(s, 0, TAB_H + 14, SW, 1, CYAN);
     fill(s, 0, TAB_H + 15, SW, 1, RIM);
     text_sh(s, 8, TAB_H + 4, "\x11", CURSOR, CHALK_SH, 1);
     text_sh(s, SW - 8 - text_w("\x10", 1), TAB_H + 4, "\x10", CURSOR, CHALK_SH, 1);
@@ -1999,12 +2029,12 @@ static void box_grid(Screen *s)
         int c = i % 6, r = i / 6;
         int x = 8 + c * 40, y = TAB_H + 17 + r * 32;
         const Mon *m = &st->boxes[box][i];
-        if (i == sel_box) {   // the orange-red frame, with a light glow inside
-            blend_fill(s, x + 3, y + 2, 34, 28, WHITE, 6);
-            frame(s, x + 1, y, 38, 32, RIM);
-            frame(s, x + 2, y + 1, 36, 30, CURSOR);
-            frame(s, x + 3, y + 2, 34, 28, CURSOR);
-        }
+        if (i == sel_box)   // the slot you're on lights up
+            plate(s, x + 1, y, 38, 31, SKY, SKY2, RIM, WHITE, RGB(0x98, 0xE0, 0xFF));
+        else if (m->used)
+            plate(s, x + 1, y, 38, 31, PAPER, PAPER2, RIM, CYAN_D, SLATE_LINE);
+        else
+            hollow(s, x + 1, y, 38, 31);
         if (m->used) {
             if (m->egg)
                 draw_egg(s, x + 6, y + 2, SMALL);
@@ -2012,8 +2042,6 @@ static void box_grid(Screen *s)
                 draw_mon(s, x + 20, y + 30, m->species, m->shiny, m->nick);
             if (m->shiny)
                 text_sh(s, x + 30, y + 2, "\x0f", GOLD, CHALK_SH, 1);
-        } else {
-            blend_fill(s, x + 6, y + 2, SMALL, SMALL, TEAL_L, 6);
         }
     }
 }
@@ -2021,6 +2049,7 @@ static void box_grid(Screen *s)
 static void watch_cards(Screen *s)
 {
     room(s, TAB_H, SH - TAB_H);
+    party_links(s, st->nteam);
     if (!st->nteam) {
         message(s, 12, TAB_H + 22, SW - 24, "Nothing from the watch yet. On the watch: swipe past your last "
                                            "Pokemon and tap Sync with PC.");
@@ -2033,7 +2062,7 @@ static void watch_cards(Screen *s)
             continue;
         }
         const WatchMon *w = &st->team[i];
-        team_card(s, x, y, i == sel_watch, w->species, w->shiny, w->egg, w->name, w->level, '-',
+        team_card(s, x, y, i == sel_watch, w->species, w->shiny, w->egg, w->name, w->level, '-', -1,
                   w->recalled ? "to the PC" : w->from_save ? "from save" : NULL, w->recalled ? CURSOR : MUTED);
     }
 }
@@ -2080,9 +2109,9 @@ static void moving_list(Screen *s)
         snprintf(lv, sizeof(lv), "%d", t->level);
         int lx = tag(s, 44, y + 17, "Lv", GOLD);
         lx = ink(s, lx + 3, y + 18, lv, 1);
-        text_fit(s, lx + 8, y + 18, t->species_name, MUTED, 1, 150 - lx);
+        text_fit_sh(s, lx + 8, y + 18, t->species_name, i == sel_moving ? INK : MUTED, CHALK_SH, 1, 150 - lx);
         const char *act = t->reserved ? "busy" : out ? "Put back" : "Put in box";
-        px ac = t->reserved ? INK_SH : out ? BLUE : GOOD;
+        px ac = t->reserved ? MUTED : out ? BLUE : GOOD;
         int bw = text_w(act, 1) + 12;
         int bx = SW - 16 - bw, by = y + 9;
         panel(s, bx, by, bw, 14, 3, RIM, RIM);
@@ -2111,7 +2140,7 @@ static void log_list(Screen *s)
         char a[32];
         ago(a, sizeof(a), st->log[i].ago);
         if (i > log_top)
-            fill(s, 10, y - 3, SW - 20, 1, INK_SH);
+            fill(s, 10, y - 3, SW - 20, 1, LINE);
         if (y + text_wrap_h(SW - 80, st->log[i].text, 10) > SH - 10)
             break;
         text(s, 10, y, a, MUTED, 1);
@@ -2123,7 +2152,8 @@ static void pick_list(Screen *s)
 {
     room(s, 0, SH);
     static const char *const label[1] = { "SAVES ON THE SD CARD" };
-    vgrad(s, 0, 0, SW, TAB_H, SLATE, NIGHT);
+    vgrad(s, 0, 0, SW, TAB_H, SLATE, NIGHT2);
+    fill(s, 0, TAB_H - 2, SW, 1, CYAN_D);
     fill(s, 0, TAB_H - 1, SW, 1, RIM);
     fill(s, 4, 3, 3, 8, CURSOR);
     chalk(s, 11, 3, label[0], 1);
@@ -2143,7 +2173,7 @@ static void pick_list(Screen *s)
             *slash = '\0';
         if (strcmp(saves[i].path, cfg.save) == 0)
             strncat(where, "  (last used)", sizeof(where) - strlen(where) - 1);
-        text_fit(s, 12, y + 12, where, MUTED, 1, SW - 24);
+        text_fit_sh(s, 12, y + 12, where, i == pick_sel ? INK : MUTED, CHALK_SH, 1, SW - 24);
     }
     if (pick_top > 0)
         text_right(s, SW - 4, 3, "\x1e", CHALK, 1);
