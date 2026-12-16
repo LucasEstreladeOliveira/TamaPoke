@@ -480,6 +480,11 @@ final class GameStore: ObservableObject {
     }
     func toggleSleep() { act { tp_toggle_sleep() } }
     func clean() { act { tp_clean() }; Haptics.play(0) }
+    /// A teammate in the park won the berry or toy you tossed.
+    func parkTreat(slot: Int, berry: Int?) {
+        guard team.indices.contains(slot) else { return }
+        act { tp_park_treat(Int32(slot), Int8(berry ?? -1)) }
+    }
     func caress() {
         guard canCare else { return }
         act { tp_caress() }

@@ -87,6 +87,9 @@ uint8_t tp_train_strength(uint16_t hits);
 void tp_toggle_sleep(void);
 void tp_clean(void);
 void tp_caress(void);
+// The park: a teammate won what you tossed. berry >= 0: it eats that berry;
+// -1: a toy, played with (like a caress: joy, bond). Any slot, not just the active one.
+void tp_park_treat(int32_t slot, int8_t berry);
 void tp_egg_tap(void);
 void tp_choose_starter(int16_t dex);
 void tp_rename(const char *utf8);

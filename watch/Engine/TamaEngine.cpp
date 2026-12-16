@@ -400,6 +400,14 @@ uint8_t tp_train_strength(uint16_t hits) { return withPet(gActiveSlot, [&](Pet &
 void tp_toggle_sleep(void) { ACTIVE(p.toggleLight()); }
 void tp_clean(void) { ACTIVE(p.clean()); }
 void tp_caress(void) { ACTIVE(p.caress()); }
+void tp_park_treat(int32_t slot, int8_t berry) {
+  if (slot < 0 || slot >= gSlots) return;
+  if (berry >= TP_BERRY_KINDS) return;
+  withPet(slot, [&](Pet &p) {
+    if (berry >= 0) p.feedBerry((uint8_t)berry);
+    else p.caress();
+  });
+}
 void tp_egg_tap(void) { ACTIVE(p.eggTap()); }
 void tp_choose_starter(int16_t dex) {
   if (dex >= 1 && dex <= DEX_COUNT && (DEX_TBL[dex].sprite & DEX_HAS_SPRITE)) ACTIVE(p.chooseStarter(dex));
