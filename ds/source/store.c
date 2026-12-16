@@ -113,7 +113,107 @@ int saves_scan(SaveFile *out, int max)
     int n = 0;
     scan(root, 0, out, max, &n);
     qsort(out, (size_t)n, sizeof(*out), cmp_saves);
+    for (int i = 0; i < n; i++)
+        rom_banner(&out[i]);
     return n;
+}
+
+// A DS ROM's banner (GBATEK "DS Cartridge Icon/Title"): its offset is at 0x68 in
+// the header; in it, a 32x32 4-bit icon in 8x8 tiles at 0x20, its 16 colours at
+// 0x220 (colour 0 clear), and the English title at 0x340, in UTF-16 lines.
+static int read_banner(const char *rom, SaveFile *s)
+{
+    FILE *f = fopen(rom, "rb");
+    if (!f)
+        return 0;
+    uint8_t hdr[4], b[0x440];
+    long off = -1;
+    if (fseek(f, 0x68, SEEK_SET) == 0 && fread(hdr, 1, 4, f) == 4)
+        off = (long)(hdr[0] | hdr[1] << 8 | hdr[2] << 16 | (uint32_t)hdr[3] << 24);
+    int ok = off >= 0x200 && fseek(f, off, SEEK_SET) == 0 && fread(b, 1, sizeof(b), f) == sizeof(b);
+    fclose(f);
+    int version = b[0] | b[1] << 8;
+    if (!ok || !(version == 1 || version == 2 || version == 3 || version == 0x103))
+        return 0;
+    uint16_t pal[16];
+    for (int i = 0; i < 16; i++)
+        pal[i] = (uint16_t)((b[0x220 + 2 * i] | b[0x221 + 2 * i] << 8) | 0x8000);
+    for (int y = 0; y < 32; y++)
+        for (int x = 0; x < 32; x++) {
+            int tile = (y / 8) * 4 + x / 8;
+            uint8_t v = b[0x20 + tile * 32 + (y % 8) * 4 + (x % 8) / 2];
+            int ix = x & 1 ? v >> 4 : v & 15;
+            s->icon[y * 32 + x] = ix ? pal[ix] : 0;
+        }
+    // the title's lines: the last is the maker; the rest are the name
+    char lines[3][64] = { "", "", "" };
+    int nl = 0;
+    size_t len = 0;
+    for (int i = 0; i < 128 && nl < 3; i++) {
+        unsigned c = b[0x340 + 2 * i] | b[0x341 + 2 * i] << 8;
+        if (c == 0)
+            break;
+        if (c == '\n') {
+            if (len)
+                nl++;
+            len = 0;
+            continue;
+        }
+        char ch = c >= 0x20 && c < 0x7f ? (char)c : c == 0xE9 || c == 0xC9 ? 'e' : 0;   // Pokémon -> Pokemon
+        if (ch && len < sizeof(lines[0]) - 1) {
+            lines[nl][len++] = ch;
+            lines[nl][len] = '\0';
+        }
+    }
+    if (len && nl < 3)
+        nl++;
+    s->title[0] = s->maker[0] = '\0';
+    if (nl >= 2) {
+        snprintf(s->maker, sizeof(s->maker), "%s", lines[nl - 1]);
+        nl--;
+    }
+    for (int i = 0; i < nl; i++)
+        snprintf(s->title + strlen(s->title), sizeof(s->title) - strlen(s->title), "%s%s", i ? " " : "", lines[i]);
+    s->has_icon = 1;
+    return 1;
+}
+
+int rom_banner(SaveFile *s)
+{
+    s->has_icon = 0;
+    s->title[0] = s->maker[0] = '\0';
+    char dir[256], base[128];
+    snprintf(dir, sizeof(dir), "%s", s->path);
+    char *slash = strrchr(dir, '/');
+    if (!slash)
+        return 0;
+    *slash = '\0';
+    snprintf(base, sizeof(base), "%s", slash + 1);
+    size_t bl = strlen(base);
+    if (bl > 4 && strcasecmp(base + bl - 4, ".sav") == 0)
+        base[bl - 4] = '\0';
+    // where the ROM may be: beside the save, or above its saves/ folder
+    char up[256] = "";
+    const char *last = strrchr(dir, '/');
+    if (last && strcasecmp(last + 1, "saves") == 0) {
+        snprintf(up, sizeof(up), "%.*s", (int)(last - dir), dir);
+    }
+    const char *dirs[2] = { up, dir };
+    static const char *ext[3] = { ".nds", ".dsi", "" };   // "" for "Game.nds.sav"
+    for (int d = 0; d < 2; d++) {
+        if (!dirs[d][0])
+            continue;
+        for (int e = 0; e < 3; e++) {
+            char rom[512];
+            snprintf(rom, sizeof(rom), "%s/%s%s", dirs[d], base, ext[e]);
+            size_t rl = strlen(rom);
+            if (!ext[e][0] && !(rl > 4 && (strcasecmp(rom + rl - 4, ".nds") == 0 || strcasecmp(rom + rl - 4, ".dsi") == 0)))
+                continue;
+            if (read_banner(rom, s))
+                return 1;
+        }
+    }
+    return 0;
 }
 
 uint8_t *file_load(const char *path, size_t *size)

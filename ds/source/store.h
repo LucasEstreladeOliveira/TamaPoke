@@ -10,6 +10,11 @@ typedef struct {
     char path[256];
     char name[96];      // file name without the folder
     long size;
+    // the game it belongs to, from the ROM's banner (see rom_banner)
+    int has_icon;
+    uint16_t icon[32 * 32];   // bit 15 = drawn
+    char title[64];     // "Pokemon Black Version 2"; empty if no ROM was found
+    char maker[32];     // "Nintendo"
 } SaveFile;
 
 typedef struct {
@@ -29,7 +34,10 @@ typedef struct {        // a write in progress (see "the DSi app" in server.py)
 int store_init(const char *root);   // root such as "sd:/" (NULL: pick one)
 const char *store_root(void);
 
-int saves_scan(SaveFile *out, int max);
+int saves_scan(SaveFile *out, int max);   // fills in each save's game too
+// The icon and title of the game a save belongs to: the .nds (or .dsi) of the same
+// name beside it, or one folder up from a saves/ folder (TWiLight Menu++). 1 if found.
+int rom_banner(SaveFile *s);
 
 uint8_t *file_load(const char *path, size_t *size);   // malloc'd
 int file_crc(const char *path, uint32_t *crc, size_t *size);

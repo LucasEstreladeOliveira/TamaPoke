@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #include "gfx.h"
 #include "link.h"
@@ -236,6 +237,8 @@ static int state = S_PICK, quit;
 static Settings cfg;
 static SaveFile saves[MAX_SAVES];
 static int nsaves, pick_sel, pick_top;
+#define PICK_ROW 44   // the save list: rows, and how many show
+#define PICK_ROWS 4
 
 static LinkState *st;
 static uint8_t *save_buf;
@@ -1012,7 +1015,7 @@ static void enter_pick(void)
     for (int i = 0; i < nsaves; i++)
         if (strcmp(saves[i].path, cfg.save) == 0)
             pick_sel = i;
-    pick_top = pick_sel > 5 ? pick_sel - 5 : 0;
+    pick_top = pick_sel >= PICK_ROWS ? pick_sel - PICK_ROWS + 1 : 0;
     connected = 0;
     state = S_PICK;
     dirty = 1;
@@ -1053,6 +1056,37 @@ static void modal_choose(int opt)
     case A_RECALL: do_recall(m.iarg, 0); break;
     case A_UNRECALL: do_recall(m.iarg, 1); break;
     }
+}
+
+// A game's icon, as the DSi menu shows it, `scale` times its 32 px; a cartridge
+// drawn by hand when the save's ROM wasn't found beside it.
+static void game_icon(Screen *s, int x, int y, const SaveFile *f, int scale)
+{
+    if (f->has_icon) {
+        blit(s, x, y, f->icon, 32, 32, scale);
+        return;
+    }
+    int u = scale;   // a DS card: grey, the top corner cut, a label and contacts
+    panel(s, x + 4 * u, y + 2 * u, 24 * u, 28 * u, 2, RGB(0x9C, 0xA4, 0xB0), RIM);
+    for (int k = 0; k < 5 * u; k++) {   // the cut corner, in the tile's colour, edged
+        fill(s, x + 4 * u, y + 2 * u + k, 5 * u - k, 1, SLATE2);
+        fill(s, x + 4 * u + 5 * u - k, y + 2 * u + k, 1, 1, RIM);
+    }
+    fill(s, x + 8 * u, y + 8 * u, 16 * u, 14 * u, WHITE);
+    fill(s, x + 10 * u, y + 11 * u, 12 * u, 2 * u, CYAN_D);
+    fill(s, x + 10 * u, y + 15 * u, 8 * u, 2 * u, MUTED);
+    for (int k = 0; k < 5; k++)
+        fill(s, x + (8 + k * 3) * u, y + 25 * u, 2 * u, 3 * u, GOLD);
+}
+
+// What to call a save: its file name without ".sav" (a ROM hack's banner keeps
+// the original game's title, so the name says more).
+static void save_label(const SaveFile *f, char *out, size_t n)
+{
+    snprintf(out, n, "%s", f->name);
+    size_t l = strlen(out);
+    if (l > 4 && strcasecmp(out + l - 4, ".sav") == 0)
+        out[l - 4] = '\0';
 }
 
 // ---- drawing: top screen -------------------------------------------------------------
@@ -1788,7 +1822,38 @@ static void render_top(void)
         snprintf(right, sizeof(right), "%s  ID %s", st->trainer, st->tid);
     header(s, right);
 
-    if (state == S_PICK) {
+    if (state == S_PICK && nsaves && pick_sel < nsaves) {
+        const SaveFile *f = &saves[pick_sel];
+        panel(s, 5, 17, 84, 84, 3, RIM, RIM);   // the icon, twice its size, on a dark tile
+        panel(s, 6, 18, 82, 82, 2, SLATE2, CYAN);
+        game_icon(s, 15, 27, f, 2);
+        const int x = 92, w = SW - 6 - x;
+        char title[96];
+        save_label(f, title, sizeof(title));
+        win(s, x, 18, w, 23, DARKW, 0);
+        if (text_w(title, 2) <= w - 14)
+            chalk(s, x + 7, 22, title, 2);
+        else
+            chalk_fit(s, x + 7, 26, title, 1, w - 14);
+        win(s, x, 43, w, 57, LIGHT, 0);
+        label_value(s, x + 8, 49, "Game", f->title[0] ? f->title : "No game file found", w - 14);
+        label_value(s, x + 8, 61, "Maker", f->maker[0] ? f->maker : "-", w - 14);
+        char kb[32];
+        snprintf(kb, sizeof(kb), "%ld KB", f->size / 1024);
+        label_value(s, x + 8, 73, "Size", kb, w - 14);
+        if (strcmp(f->path, cfg.save) == 0)
+            tag(s, x + 8, 85, "LAST USED", GOLD);
+        if (!cfg.token[0]) {
+            band(s, 6, 106, SW - 12, 16, "Not set up yet", ACCENT, NULL);
+            message(s, 6, 124, SW - 12, "Put this SD card in your Mac and run python3 link/server.py --ds-setup");
+        } else {
+            message(s, 6, 106, SW - 12, "The DSi joins your Wi-Fi and works with TamaPoke Link on your Mac, "
+                                        "which also trades with the Apple Watch. Boundless Black 2 saves work.");
+        }
+        hint(s, "A choose   START exit");
+        return;
+    }
+    if (state == S_PICK) {   // no saves
         int y = top_note(s, 24, "Pick a save",
                          "Choose the game whose Pokemon you want to manage. The DSi joins your Wi-Fi and works with "
                          "TamaPoke Link on your Mac, which also trades with the Apple Watch.\n"
@@ -1797,7 +1862,7 @@ static void render_top(void)
             band(s, 6, y + 6, SW - 12, 16, "Not set up yet", ACCENT, NULL);
             message(s, 6, y + 24, SW - 12, "Put this SD card in your Mac and run python3 link/server.py --ds-setup");
         }
-        hint(s, "A choose   START exit");
+        hint(s, "START exit");
         return;
     }
     if (state == S_WIFI) {
@@ -2162,22 +2227,30 @@ static void pick_list(Screen *s)
                                            "roms/nds/saves).");
         return;
     }
-    for (int i = pick_top, row = 0; i < nsaves && row < 7; i++, row++) {
-        int y = TAB_H + 4 + row * 25;
-        card(s, 6, y, SW - 12, 22, i == pick_sel);
-        ink_fit(s, 12, y + 3, saves[i].name, 1, SW - 24);
+    for (int i = pick_top, row = 0; i < nsaves && row < PICK_ROWS; i++, row++) {
+        int y = TAB_H + 4 + row * PICK_ROW, sel = i == pick_sel;
+        const SaveFile *f = &saves[i];
+        card(s, 6, y, SW - 12, PICK_ROW - 4, sel);
+        // the icon on a little dark tile, as on the DSi menu
+        panel(s, 13, y + 3, 34, 34, 2, SLATE2, sel ? WHITE : CYAN_D);
+        game_icon(s, 14, y + 4, f, 1);
+        char title[96];
+        save_label(f, title, sizeof(title));
+        ink_fit(s, 54, y + 6, title, 1, SW - 70);
+        px sub = sel ? INK : MUTED;
+        text_fit_sh(s, 54, y + 17, f->title[0] ? f->title : "Game file not found", sub, CHALK_SH, 1, SW - 70);
         char where[256];
-        snprintf(where, sizeof(where), "%s", saves[i].path);
+        snprintf(where, sizeof(where), "%s", f->path);
         char *slash = strrchr(where, '/');
         if (slash)
             *slash = '\0';
-        if (strcmp(saves[i].path, cfg.save) == 0)
+        if (strcmp(f->path, cfg.save) == 0)
             strncat(where, "  (last used)", sizeof(where) - strlen(where) - 1);
-        text_fit_sh(s, 12, y + 12, where, i == pick_sel ? INK : MUTED, CHALK_SH, 1, SW - 24);
+        text_fit_sh(s, 54, y + 27, where, sel ? DIM_CHALK : FAINT, CHALK_SH, 1, SW - 70);
     }
     if (pick_top > 0)
         text_right(s, SW - 4, 3, "\x1e", CHALK, 1);
-    if (pick_top + 7 < nsaves)
+    if (pick_top + PICK_ROWS < nsaves)
         text_right(s, SW - 14, 3, "\x1f", CHALK, 1);
 }
 
@@ -2564,11 +2637,11 @@ static void input_pick(const Input *in)
         pick_sel++;
     if (pick_sel < pick_top)
         pick_top = pick_sel;
-    if (pick_sel >= pick_top + 7)
-        pick_top = pick_sel - 6;
+    if (pick_sel >= pick_top + PICK_ROWS)
+        pick_top = pick_sel - PICK_ROWS + 1;
     int act = (in->down & K_A) != 0;
-    for (int i = pick_top, row = 0; i < nsaves && row < 7; i++, row++)
-        if (hit(in, 6, TAB_H + 4 + row * 25, SW - 12, 22)) {
+    for (int i = pick_top, row = 0; i < nsaves && row < PICK_ROWS; i++, row++)
+        if (hit(in, 6, TAB_H + 4 + row * PICK_ROW, SW - 12, PICK_ROW - 4)) {
             act = pick_sel == i;
             pick_sel = i;
         }
