@@ -54,6 +54,38 @@ void panel(Screen *s, int x, int y, int w, int h, int r, px fillc, px border)
     rounded(s, x + 1, y + 1, w - 2, h - 2, r > 0 ? r - 1 : 0, fillc);
 }
 
+// A rounded shape whose rows above `split` (counted from the top) are `top`, the rest `bottom`.
+static void rounded2(Screen *s, int x, int y, int w, int h, int r, int split, px top, px bottom)
+{
+    static const signed char inset[4][3] = { { 0 }, { 1 }, { 2, 1 }, { 3, 1, 1 } };
+    if (r > 3)
+        r = 3;
+    for (int j = 0; j < h; j++) {
+        int k = j < h - 1 - j ? j : h - 1 - j;
+        int in = k >= 0 && k < r ? inset[r][k] : 0;
+        fill(s, x + in, y + j, w - 2 * in, 1, y + j < split ? top : bottom);
+    }
+}
+
+void window(Screen *s, int x, int y, int w, int h, px top, px bottom, px rim, px line)
+{
+    int split = y + h / 2;
+    rounded(s, x, y, w, h, 3, rim);
+    rounded2(s, x + 1, y + 1, w - 2, h - 2, 2, split, top, bottom);
+    if (w > 8 && h > 8) {
+        rounded(s, x + 2, y + 2, w - 4, h - 4, 1, line);
+        rounded2(s, x + 3, y + 3, w - 6, h - 6, 0, split, top, bottom);
+    }
+}
+
+void stripes(Screen *s, int x, int y, int w, int h, px c, int gap, int thick)
+{
+    for (int j = y < 0 ? 0 : y; j < y + h && j < SH; j++)
+        for (int i = x < 0 ? 0 : x; i < x + w && i < SW; i++)
+            if ((i + j) % gap < thick)
+                s->p[j * SW + i] = c;
+}
+
 px mix(px a, px b, int t, int n)
 {
     int ar = a & 31, ag = (a >> 5) & 31, ab = (a >> 10) & 31;
@@ -107,6 +139,12 @@ int text(Screen *s, int x, int y, const char *str, px c, int scale)
     return x;
 }
 
+int text_sh(Screen *s, int x, int y, const char *str, px c, px shadow, int scale)
+{
+    text(s, x + 1, y + 1, str, shadow, scale);
+    return text(s, x, y, str, c, scale);
+}
+
 int text_fit(Screen *s, int x, int y, const char *str, px c, int scale, int max_w)
 {
     if (text_w(str, scale) <= max_w)
@@ -125,6 +163,12 @@ int text_fit(Screen *s, int x, int y, const char *str, px c, int scale, int max_
     return text(s, x, y, n ? buf : "", c, scale);
 }
 
+int text_fit_sh(Screen *s, int x, int y, const char *str, px c, px shadow, int scale, int max_w)
+{
+    text_fit(s, x + 1, y + 1, str, shadow, scale, max_w);
+    return text_fit(s, x, y, str, c, scale, max_w);
+}
+
 void text_center(Screen *s, int cx, int y, const char *str, px c, int scale)
 {
     text(s, cx - text_w(str, scale) / 2, y, str, c, scale);
@@ -135,7 +179,25 @@ void text_right(Screen *s, int rx, int y, const char *str, px c, int scale)
     text(s, rx - text_w(str, scale), y, str, c, scale);
 }
 
+static int wrap(Screen *s, int x, int y, int w, const char *str, px c, px shadow, int line_h);
+
 int text_wrap(Screen *s, int x, int y, int w, const char *str, px c, int line_h)
+{
+    return wrap(s, x, y, w, str, c, 0, line_h);
+}
+
+int text_wrap_sh(Screen *s, int x, int y, int w, const char *str, px c, px shadow, int line_h)
+{
+    return wrap(s, x, y, w, str, c, shadow, line_h);
+}
+
+int text_wrap_h(int w, const char *str, int line_h)
+{
+    return wrap(NULL, 0, 0, w, str, 0, 0, line_h);
+}
+
+// Word-wraps str; draws it when s is given (with a shadow when shadow is set); returns the y after it.
+static int wrap(Screen *s, int x, int y, int w, const char *str, px c, px shadow, int line_h)
 {
     char line[160];
     const char *p = str;
@@ -164,7 +226,10 @@ int text_wrap(Screen *s, int x, int y, int w, const char *str, px c, int line_h)
             n = 1;   // a character wider than the line: print it anyway
         memcpy(line, p, n);
         line[n] = '\0';
-        text(s, x, y, line, c, 1);
+        if (s && shadow)
+            text_sh(s, x, y, line, c, shadow, 1);
+        else if (s)
+            text(s, x, y, line, c, 1);
         y += line_h;
         p += n;
         while (*p == ' ')
