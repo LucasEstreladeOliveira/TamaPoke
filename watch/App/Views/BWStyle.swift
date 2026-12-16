@@ -312,13 +312,15 @@ struct MiniCommand: View {
     let title: String
     var tint: Color = BW.blue
     var body: some View {
-        HStack(spacing: 6) {
-            RoundedRectangle(cornerRadius: 2).fill(tint).frame(width: 5, height: BW.compact ? 16 : 22)
+        HStack(spacing: BW.compact ? 4 : 6) {
+            RoundedRectangle(cornerRadius: 2).fill(tint).frame(width: BW.compact ? 4 : 5, height: BW.compact ? 16 : 22)
+            // one line on the narrowest watch too: shrinks a little rather than wrapping
             Text(title).font(.bw(BW.compact ? 14 : 17))
+                .lineLimit(1).minimumScaleFactor(0.7).allowsTightening(true)
             Spacer(minLength: 0)
         }
-        .padding(.vertical, BW.compact ? 5 : 9)
-        .padding(.horizontal, 8)
+        .padding(.vertical, BW.compact ? 6 : 9)
+        .padding(.horizontal, BW.compact ? 5 : 8)
         .frame(maxWidth: .infinity)
     }
 }

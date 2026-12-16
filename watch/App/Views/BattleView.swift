@@ -238,7 +238,7 @@ struct BattleView: View {
             if let foe = battle.foe {
                 VStack(spacing: 6) {
                     BWMessage(text: "A wild \(foe.shiny ? "shiny " : "")\(foe.name) appeared!", more: true)
-                    HStack(spacing: 6) {
+                    HStack(spacing: BW.compact ? 4 : 6) {
                         Button { battle.fight(now: .now) } label: { command("Fight", tint: BW.red) }
                             .buttonStyle(BWButtonStyle())
                         Button { dismiss() } label: { command("Run", tint: BW.blue) }
@@ -246,7 +246,7 @@ struct BattleView: View {
                     }
                 }
                 .frame(maxHeight: .infinity, alignment: .bottom)
-                .padding(.horizontal, 8)
+                .padding(.horizontal, BW.compact ? 5 : 8)
                 .padding(.bottom, 10)
             }
         case .fight, .catching, .won, .lost, .caught, .fled:
@@ -410,6 +410,14 @@ struct BattleView: View {
         .disabled(!ready)
     }
 
+    /// Another round takes energy.
+    private var canGoAgain: Bool {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-again") { return true }   // screenshots
+        #endif
+        return game.canCare && game.state.energy >= 10
+    }
+
     private func resultCard(_ r: Battle.Result) -> some View {
         VStack(spacing: 6) {
             VStack(spacing: 4) {
@@ -426,28 +434,21 @@ struct BattleView: View {
             .padding(10)
             .frame(maxWidth: .infinity)
             .bwPanel()
-            HStack(spacing: 6) {
+            HStack(spacing: BW.compact ? 4 : 6) {
                 Button { dismiss() } label: { command("Done", tint: BW.blue) }
                     .buttonStyle(BWButtonStyle())
-                if game.canCare && game.state.energy >= 10 {
+                if canGoAgain {
                     Button { Task { await battle.start(game: game) } } label: { command("Again", tint: BW.red) }
                         .buttonStyle(BWButtonStyle())
                 }
             }
         }
-        .padding(.horizontal, 8)
+        .padding(.horizontal, BW.compact ? 5 : 8)
     }
 
     /// A battle command button: a coloured stripe on the left, its name.
     private func command(_ title: String, tint: Color) -> some View {
-        HStack(spacing: 6) {
-            RoundedRectangle(cornerRadius: 2).fill(tint).frame(width: 5, height: BW.compact ? 18 : 24)
-            Text(title).font(.bw(BW.compact ? 14 : 17))
-            Spacer(minLength: 0)
-        }
-        .padding(.vertical, BW.compact ? 6 : 10)
-        .padding(.horizontal, 8)
-        .frame(maxWidth: .infinity)
+        MiniCommand(title: title, tint: tint)
     }
 }
 

@@ -206,6 +206,14 @@ struct FetchView: View {
         }
     }
 
+    /// Another round takes energy.
+    private var canGoAgain: Bool {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-again") { return true }   // screenshots
+        #endif
+        return game.canCare && game.state.energy >= 10
+    }
+
     private func resultCard(_ r: Fetch.Result) -> some View {
         VStack(spacing: 6) {
             VStack(spacing: 3) {
@@ -217,16 +225,16 @@ struct FetchView: View {
             .padding(10)
             .frame(maxWidth: .infinity)
             .bwPanel()
-            HStack(spacing: 6) {
+            HStack(spacing: BW.compact ? 4 : 6) {
                 Button { dismiss() } label: { MiniCommand(title: "Done", tint: BW.blue) }
                     .buttonStyle(BWButtonStyle())
-                if game.canCare && game.state.energy >= 10 {
+                if canGoAgain {
                     Button { Task { await fetch.start(game: game) } } label: { MiniCommand(title: "Again", tint: BW.green) }
                         .buttonStyle(BWButtonStyle())
                 }
             }
         }
-        .padding(.horizontal, 8)
+        .padding(.horizontal, BW.compact ? 5 : 8)
     }
 }
 
