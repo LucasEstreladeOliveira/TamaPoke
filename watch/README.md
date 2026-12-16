@@ -64,9 +64,11 @@ Swipe up and down (or turn the Digital Crown) between five pages:
   the ball lands it catches it, worth up to 5 points the farther the throw, else
   it fetches it after the bounce for 1. Faster Pokémon catch longer throws. 5 throws.
 - **Training** is a wild battle (trains STRENGTH): a random Pokémon appears, mostly
-  from your Pokémon's habitat. Tap to tackle, tap ⚡ when the charge is full for a
-  special attack, and swipe to dodge when the opponent flashes "!". Stats decide the
-  damage, so training makes battles easier; winning trains more.
+  from your Pokémon's habitat. Both use their species' real moves (the last four
+  damaging ones learned by their level). Tap to attack with one; the gauge fills
+  for your strongest, shown by its type's symbol, with effects in type (flames,
+  bolts, droplets…). Swipe to dodge when the opponent warns with its move's type.
+  Stats, the type chart and same-type bonus decide the damage; winning trains more.
 - **Status**: needs, battle stats, bond, streak, medals, nickname, sprite downloads.
 - **Pokédex**: all 964, by generation. Raised species show their sprite; tap one
   for its animation, base stats and evolutions.
@@ -127,6 +129,8 @@ The reminders and the automatic PC sync stay on the watch.
 | `App/Game/Berry.swift`, `App/Views/FeedView.swift` | the food and the feeding scene |
 | `Phone/` | the iPhone app: tabs, team, the dressing room |
 | `Resources/Sprites/` | bundled starter sprites (`../tools/fetch_watch_sprites.py`) |
+| `App/Game/Moves.swift`, `App/Views/MoveFX.swift` | battle moves (each species' own, by level) and their effects in type |
+| `Resources/Moves/moves.json` | every species' types and damaging level-up moves (`../tools/gen_moves.py`, from PokeAPI's data) |
 | `Resources/Items/` | the berries' Gen 3 bag sprites (from the pokeemerald decompilation, palettes applied) |
 | `Resources/Scenes/` | pixel-art habitats, 6 biomes × day/dusk/night + drifting clouds (`../tools/make_watch_scenes.py`) |
 | `Resources/Assets.xcassets/AppIcon.appiconset/` | the pixel-art app icon (`../tools/make_watch_icon.py`) |

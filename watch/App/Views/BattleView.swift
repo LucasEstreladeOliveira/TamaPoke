@@ -1,8 +1,11 @@
 import SwiftUI
 
-/// Training as a wild battle: a random Pokémon appears, you tap to tackle it,
-/// fill a charge meter for a special attack, and swipe to dodge its attacks
-/// (it warns with a "!" first). You can also try to catch it with one of three
+/// Training as a wild battle: a random Pokémon appears, you tap to attack it
+/// with one of your Pokémon's moves, fill a charge meter for its strongest move,
+/// and swipe to dodge its attacks (it warns first, showing its move's type).
+/// Moves are each species' own (MoveBook: the last four damaging moves learned
+/// by its level), with their types: effects drawn in type (StrikeFX), the type
+/// chart, the bonus for a Pokémon's own type, and the odd critical hit. You can also try to catch it with one of three
 /// Ultra Balls: the less HP it has left the likelier (the games' formula), the
 /// ball wobbles up to three times, and after the third miss it flees. A catch
 /// goes to a PC box of the game save on the next sync (GameStore.recordCatch). Trains STRENGTH through the engine's training
@@ -65,14 +68,32 @@ struct BattleView: View {
             platform(at: meAt, width: size.width * 0.5)
             sprite(foe, pose: battle.foePose(now: now, from: foeAt, toward: meAt), at: foeAt,
                    k: min(base, PetStage.scale(for: foe.idle, stageHeight: size.height)) * 0.85, now: now)
-            if battle.isWarning(now: now) {
-                Text("!")
-                    .font(.system(size: 22, weight: .black, design: .rounded))
-                    .foregroundStyle(Color(hex: 0xF7D84A))
-                    .shadow(color: .black, radius: 0, x: 1, y: 1)
-                    .position(x: foeAt.x + 22, y: foeAt.y - 46)
+            if battle.isWarning(now: now), let m = battle.foeNext {
+                // what's coming: its move's type
+                ZStack {
+                    Circle().fill(TypeChart.colour(m.type)).overlay(Circle().strokeBorder(BW.rim, lineWidth: 2))
+                    Image(systemName: TypeIcon.symbol(m.type))
+                        .font(.system(size: BW.compact ? 11 : 15, weight: .bold))
+                        .foregroundStyle(.white)
+                        .shadow(color: BW.rim, radius: 0, x: 1, y: 1)
+                    Text("!").font(.system(size: BW.compact ? 12 : 15, weight: .black, design: .rounded))
+                        .foregroundStyle(Color(hex: 0xF7D84A))
+                        .shadow(color: .black, radius: 0, x: 1, y: 1)
+                        .offset(x: BW.compact ? 11 : 15, y: BW.compact ? -9 : -12)
+                }
+                .frame(width: BW.compact ? 24 : 32, height: BW.compact ? 24 : 32)
+                .position(x: foeAt.x + 24, y: foeAt.y - (BW.compact ? 50 : 80))
             }
             sprite(me, pose: battle.mePose(now: now, from: meAt, toward: foeAt), at: meAt, k: base, now: now)
+            let foeK = min(base, PetStage.scale(for: foe.idle, stageHeight: size.height)) * 0.85
+            let foeH = CGFloat(max(8, foe.idle.footRow - foe.idle.topRow)) * foeK
+            let meH = CGFloat(max(8, me.idle.footRow - me.idle.topRow)) * base
+            let foeC = CGPoint(x: foeAt.x, y: foeAt.y - foeH * 0.5)
+            let meC = CGPoint(x: meAt.x + 8, y: meAt.y - meH * 0.55)
+            ForEach(battle.strikes) { s in
+                StrikeFX(strike: s, from: s.byMe ? meC : foeC, to: s.byMe ? foeC : meC,
+                         unit: max(BW.compact ? 1.05 : 1.4, min(2.8, (s.byMe ? foeH : meH) / 36)), now: now)
+            }
             if let toss = battle.toss { ball(toss, foeAt: foeAt, meAt: meAt, now: now) }
             ForEach(battle.popups) { p in
                 let age = now.timeIntervalSince(p.at)
@@ -230,6 +251,17 @@ struct BattleView: View {
             }
         case .fight, .catching, .won, .lost, .caught, .fled:
             hud(size: size, now: now)
+            if let b = battle.banner(now: now) {
+                Text(b)
+                    .font(.bw(BW.compact ? 11 : 15))
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                    .bwText()
+                    .padding(.horizontal, 9).padding(.vertical, 4)
+                    .bwPanel(radius: 9)
+                    .padding(.horizontal, 8)
+                    .position(x: size.width / 2, y: size.height * 0.61)
+                    .allowsHitTesting(false)
+            }
             if let m = battle.catchMessage(now: now) {
                 Text(m)
                     .font(.bw(BW.compact ? 13 : 16))
@@ -249,13 +281,13 @@ struct BattleView: View {
     private func hud(size: CGSize, now: Date) -> some View {
         ZStack {
             if let foe = battle.foe {
-                statBox(name: foe.name, level: foe.level, hp: battle.foeHP, maxHP: foe.maxHP, showNumbers: false)
+                statBox(name: foe.name, level: foe.level, hp: battle.foeHP, maxHP: foe.maxHP, showNumbers: false, types: foe.types)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .padding(.top, size.height * 0.13)
                     .padding(.leading, 8)
             }
             if let me = battle.me {
-                statBox(name: me.name, level: me.level, hp: battle.myHP, maxHP: me.maxHP, showNumbers: true)
+                statBox(name: me.name, level: me.level, hp: battle.myHP, maxHP: me.maxHP, showNumbers: true, types: me.types)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     .padding(.bottom, size.height * 0.07)
                     .padding(.trailing, 8)
@@ -266,8 +298,9 @@ struct BattleView: View {
                 ballButton(now: now)
                     .position(x: size.width * 0.86, y: size.height * 0.66)
             }
-            if battle.phase == .fight, let since = battle.fightSince, now.timeIntervalSince(since) < 2.5 {
-                Text("Tap: tackle · Swipe: dodge")
+            if battle.phase == .fight, let since = battle.fightSince, now.timeIntervalSince(since) < 3,
+               battle.banner(now: now) == nil, let me = battle.me {
+                Text("Tap: \(me.quick.name) · Swipe: dodge")
                     .font(.bw(BW.compact ? 11 : 14, .semibold))
                     .bwText(.dark)
                     .padding(.horizontal, 8).padding(.vertical, 3)
@@ -276,11 +309,11 @@ struct BattleView: View {
                     .position(x: size.width / 2, y: size.height * 0.64)
             }
             Color.red.opacity(battle.hurtFlash(now: now) * 0.35).allowsHitTesting(false)
-            Color.white.opacity(battle.specialFlash(now: now) * 0.7).allowsHitTesting(false)
+            battle.flashColour.opacity(battle.specialFlash(now: now) * 0.55).allowsHitTesting(false)
         }
     }
 
-    private func statBox(name: String, level: Int, hp: Double, maxHP: Double, showNumbers: Bool) -> some View {
+    private func statBox(name: String, level: Int, hp: Double, maxHP: Double, showNumbers: Bool, types: [String]) -> some View {
         let f = max(0, min(1, hp / maxHP))
         return VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 4) {
@@ -290,6 +323,9 @@ struct BattleView: View {
             }
             .font(.bw(BW.compact ? 11 : 14))
             .bwText(.dark)
+            if !BW.compact && !types.isEmpty {
+                HStack(spacing: 3) { ForEach(types, id: \.self) { TypePill(type: $0) } }
+            }
             BWBar(label: "HP", value: f)
             if showNumbers {
                 Text("\(Int(max(0, hp).rounded(.up)))/\(Int(maxHP))")
@@ -303,27 +339,49 @@ struct BattleView: View {
         .bwPanel(.dark, radius: 8)
     }
 
-    /// The special attack: fills with every tackle; tap it when full.
+    /// The strong attack: its move's type on the gauge, which fills with every
+    /// hit; tap it when full.
     private func chargeButton(now: Date) -> some View {
         let full = battle.charge >= 1
+        let move = battle.me?.strong ?? .tackle
+        let colour = TypeChart.colour(move.type)
         let pulse = full ? 1 + 0.08 * sin(now.timeIntervalSinceReferenceDate * 8) : 1
+        let d: CGFloat = BW.compact ? 36 : 54
         return Button {
             battle.special(now: .now)
         } label: {
-            ZStack {
-                Circle().fill(full ? Color(hex: 0xF0A030) : .black.opacity(0.5))
-                Circle().trim(from: 0, to: min(1, battle.charge))
-                    .stroke(Color(hex: 0xF7D84A), style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                Image(systemName: "bolt.fill")
-                    .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(full ? .white : .white.opacity(0.4))
+            VStack(spacing: 3) {
+                ZStack {
+                    Circle().fill(full ? colour : BW.slate2.opacity(0.85))
+                    Circle().strokeBorder(BW.rim, lineWidth: 2)
+                    Circle().inset(by: 3.5).trim(from: 0, to: min(1, battle.charge))
+                        .stroke(colour, style: StrokeStyle(lineWidth: BW.compact ? 3.5 : 5, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    if full {   // glints round the full gauge
+                        Circle().inset(by: 3.5).trim(from: 0, to: 0.12)
+                            .stroke(.white.opacity(0.9), style: StrokeStyle(lineWidth: BW.compact ? 3.5 : 5, lineCap: .round))
+                            .rotationEffect(.degrees(now.timeIntervalSinceReferenceDate * 360))
+                    }
+                    Image(systemName: TypeIcon.symbol(move.type))
+                        .font(.system(size: BW.compact ? 15 : 22, weight: .bold))
+                        .foregroundStyle(full ? .white : colour.opacity(0.75))
+                        .shadow(color: BW.rim.opacity(full ? 1 : 0), radius: 0, x: 1, y: 1)
+                }
+                .frame(width: d, height: d)
+                .scaleEffect(pulse)
+                if !BW.compact {
+                    Text(move.name)
+                        .font(.bw(12, .heavy)).lineLimit(1).fixedSize()
+                        .bwText(.dark)
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .bwPanel(.dark, radius: 6)
+                        .opacity(full ? 1 : 0.7)
+                }
             }
-            .frame(width: 34, height: 34)
-            .scaleEffect(pulse)
         }
         .buttonStyle(.plain)
         .disabled(!full || battle.phase != .fight)
+        .accessibilityLabel("\(move.name), \(move.type)")
     }
 
     /// Throw an Ultra Ball: three per battle. It pulses once the wild one is weak.
@@ -407,7 +465,19 @@ final class Battle: ObservableObject {
         let maxHP: Double
         let atk: Double, def: Double, spe: Double
         let sprites: SpriteSet
+        var types: [String] = []
+        var moves: [Move] = [.tackle]
+        var quick: Move = .tackle     // when you tap
+        var strong: Move = .tackle    // the charged attack
         var idle: SpriteAnimation { sprites.animation(.idle)! }
+
+        func with(moves dex: Int, level: Int) -> Fighter {
+            var f = self
+            let p = MoveBook.picks(dex, level: level)
+            f.types = MoveBook.types(dex)
+            f.moves = p.all; f.quick = p.quick; f.strong = p.strong
+            return f
+        }
     }
 
     struct Popup: Identifiable {
@@ -458,6 +528,12 @@ final class Battle: ObservableObject {
     @Published private(set) var biome = 0
     @Published private(set) var ballsLeft = Battle.balls
     @Published private(set) var toss: Toss?
+    @Published private(set) var strikes: [Strike] = []
+    @Published private(set) var foeNext: Move?       // what it's winding up
+    @Published private(set) var flashColour: Color = .white
+    private var message: (String, Date)?
+    private var pending: [(at: Date, onFoe: Bool, dmg: Double)] = []
+    private var lastEffectNote = Date.distantPast
     private var fleeAt: Date?
     private var wobbleBuzzed = 0
     private(set) var fightSince: Date?
@@ -497,6 +573,7 @@ final class Battle: ObservableObject {
         fleeAt = nil
         warnAt = nil
         nextFoeAttack = .distantFuture
+        strikes = []; pending = []; message = nil; foeNext = nil
         let s = game.state
         let myDex = Int(s.species)
         biome = Dex.biome(myDex)
@@ -509,11 +586,21 @@ final class Battle: ObservableObject {
                          maxHP: hp + Double(level) * 2 + 20,
                          atk: Double(s.atk), def: Double(s.def), spe: Double(s.spe), sprites: set)
         }
-        guard let mine = me else { return }
+        guard var mine = me else { return }
+        mine = mine.with(moves: myDex, level: level)   // it may have grown since
+        #if DEBUG
+        let dbg = ProcessInfo.processInfo.arguments
+        if let i = dbg.firstIndex(of: "-strongmove"), i + 1 < dbg.count, let m = MoveBook.named(dbg[i + 1]) { mine.strong = m }
+        #endif
+        me = mine
         myHP = mine.maxHP
 
         // a random wild Pokémon; if its sprite can't be fetched in time, one of the bundled ones
-        let pick = Self.pickFoe(near: biome, avoiding: myDex)
+        var pick = Self.pickFoe(near: biome, avoiding: myDex)
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments   // screenshots: -foe <dex>
+        if let i = args.firstIndex(of: "-foe"), i + 1 < args.count, let d = Int(args[i + 1]) { pick = (d, false) }
+        #endif
         var set = await Self.withTimeout(6) { try await SpriteStore.shared.facing(dex: pick.dex, shiny: pick.shiny, row: 7) }
         var chosen = pick
         if set == nil {
@@ -532,6 +619,7 @@ final class Battle: ObservableObject {
         foe = Fighter(dex: chosen.dex, name: Dex.name(chosen.dex), level: foeLevel, shiny: chosen.shiny,
                       maxHP: Double(b.hp + foeLevel * 2 + 20),
                       atk: stat(b.atk), def: stat(b.def), spe: stat(b.spe), sprites: set)
+            .with(moves: chosen.dex, level: foeLevel)
         foeHP = foe!.maxHP
         introAt = Date()
         phase = .intro
@@ -579,14 +667,23 @@ final class Battle: ObservableObject {
 
     private func roll() -> Double { Double.random(in: 0.85...1.15) }
 
+    /// Its own type's moves hit harder (the games' STAB, tamed).
+    private static func stab(_ m: Move, _ f: Fighter) -> Double { f.types.contains(m.type) ? 1.25 : 1 }
+
     func tackle(now: Date) {
         guard phase == .fight, let me, let foe,
               now.timeIntervalSince(lastTackle) >= Self.tackleCooldown,
               now.timeIntervalSince(dodgeAt) > 0.3 else { return }
         lastTackle = now
         tackles += 1
-        let dmg = max(1, foe.maxHP / 26 * pow(me.atk / max(1, foe.def), 0.6) * roll())
-        hitFoe(dmg, now: now, big: false)
+        let m = me.quick
+        let (eff, raw) = MoveBook.effect(m, on: foe.types)
+        let crit = Int.random(in: 0..<16) == 0
+        let dmg = max(1, foe.maxHP / 26 * pow(me.atk / max(1, foe.def), 0.6) * pow(Double(m.power) / 45, 0.5)
+                      * eff * Self.stab(m, me) * (crit ? 1.5 : 1) * roll())
+        // say how well it works now and then, not on every tap
+        let note = crit || (raw != 1 && now.timeIntervalSince(lastEffectNote) > 3)
+        hit(foe: true, move: m, dmg: dmg, raw: raw, crit: crit, strong: false, note: note, now: now)
         charge = min(1, charge + Self.chargePerTackle)
         Haptics.play(2)
     }
@@ -597,18 +694,68 @@ final class Battle: ObservableObject {
         specials += 1
         lastSpecial = now
         lastTackle = now
-        let dmg = max(3, foe.maxHP / 26 * 3.5 * pow(me.atk / max(1, foe.def), 0.6) * roll())
-        hitFoe(dmg, now: now, big: true)
+        let m = me.strong
+        let (eff, raw) = MoveBook.effect(m, on: foe.types)
+        let crit = Int.random(in: 0..<16) == 0
+        let dmg = max(3, foe.maxHP / 26 * 3 * pow(Double(m.power) / 70, 0.5) * pow(me.atk / max(1, foe.def), 0.6)
+                      * eff * Self.stab(m, me) * (crit ? 1.5 : 1) * roll())
+        flashColour = TypeChart.colour(m.type)
+        message = ("\(me.name) used \(m.name)!", now)
+        hit(foe: true, move: m, dmg: dmg, raw: raw, crit: crit, strong: true, note: true, now: now)
         Haptics.play(4)
     }
 
-    private func hitFoe(_ dmg: Double, now: Date, big: Bool) {
-        let impact = now.addingTimeInterval(Self.lungeLength / 2)
-        foeHurtAt = impact
-        foeHP = max(0, foeHP - dmg)
-        popups.append(Popup(text: "-\(Int(dmg.rounded()))", at: impact, onFoe: true,
-                            color: big ? Color(hex: 0xF7D84A) : .white, big: big))
-        if foeHP <= 0 { finish(.won, now: impact) }
+    /// A move used: its effect starts now; the damage lands when it reaches.
+    private func hit(foe onFoe: Bool, move m: Move, dmg: Double, raw: Double, crit: Bool, strong: Bool, note: Bool, now: Date) {
+        let s = Strike(move: m, byMe: onFoe, at: now, strong: strong)
+        strikes.removeAll { now.timeIntervalSince($0.at) > $0.length }
+        strikes.append(s)
+        let impact = now.addingTimeInterval(s.impact)
+        if onFoe { foeHurtAt = impact } else { myHurtAt = impact }
+        pending.append((impact, onFoe, dmg))
+        popups.append(Popup(text: "-\(Int(dmg.rounded()))", at: impact, onFoe: onFoe,
+                            color: onFoe ? (strong ? Color(hex: 0xF7D84A) : .white) : Color(hex: 0xFF8A80), big: strong))
+        if note {
+            lastEffectNote = now
+            let later = impact.addingTimeInterval(0.25)
+            if crit {
+                popups.append(Popup(text: "Critical hit!", at: later, onFoe: onFoe, color: Color(hex: 0xFFB060)))
+            } else if raw > 1 {
+                popups.append(Popup(text: "Super effective!", at: later, onFoe: onFoe, color: Color(hex: 0xF7D84A)))
+            } else if raw < 1 {
+                popups.append(Popup(text: raw == 0 ? "Barely any effect…" : "Not very effective…", at: later,
+                                    onFoe: onFoe, color: Color(hex: 0xC8CCD8)))
+            }
+        }
+    }
+
+    /// Damage reaching its target.
+    private func land(now: Date) {
+        let due = pending.filter { $0.at <= now }
+        guard !due.isEmpty else { return }
+        pending.removeAll { $0.at <= now }
+        for d in due {
+            guard phase == .fight else { return }
+            if d.onFoe {
+                foeHP = max(0, foeHP - d.dmg)
+                if foeHP <= 0 { finish(.won, now: d.at) }
+            } else {
+                myHP = max(0, myHP - d.dmg)
+                Haptics.play(7)
+                if myHP <= 0 { finish(.lost, now: d.at) }
+            }
+        }
+    }
+
+    /// The wild one's next move: mostly its lighter ones, now and then its best.
+    private func chooseFoeMove(_ foe: Fighter) -> Move {
+        if Double.random(in: 0..<1) < 0.3 || foe.moves.count == 1 { return foe.strong }
+        return foe.moves.filter { $0 != foe.strong }.randomElement() ?? foe.quick
+    }
+
+    func banner(now: Date) -> String? {
+        guard let (m, at) = message, now.timeIntervalSince(at) < 1.6 else { return nil }
+        return m
     }
 
     // MARK: catching
@@ -699,26 +846,32 @@ final class Battle: ObservableObject {
     }
 
     func tick(now: Date) {
-        popups.removeAll { now.timeIntervalSince($0.at) > 1 }
+        popups.removeAll { now.timeIntervalSince($0.at) > 1.1 }
+        strikes.removeAll { now.timeIntervalSince($0.at) > $0.length }
         if phase == .catching { tickCatch(now: now); return }
+        land(now: now)
         guard phase == .fight, let me, let foe else { return }
         if warnAt == nil, now >= nextFoeAttack {
             warnAt = now
+            foeNext = chooseFoeMove(foe)
             Haptics.play(8)
         }
         if let w = warnAt, now.timeIntervalSince(w) >= Self.warnLength {
             warnAt = nil
             foeStrikeAt = now
+            let m = foeNext ?? foe.quick
+            message = ("The wild \(foe.name) used \(m.name)!", now)
             // a dodge from just before the warning up to the hit avoids it
             if dodgeAt.timeIntervalSince(w) > -0.15 {
-                popups.append(Popup(text: "Dodged!", at: now, onFoe: false, color: Color(hex: 0x9FE0FF)))
+                let s = Strike(move: m, byMe: false, at: now, strong: false)
+                strikes.append(s)
+                popups.append(Popup(text: "Dodged!", at: now.addingTimeInterval(s.impact), onFoe: false, color: Color(hex: 0x9FE0FF)))
             } else {
-                let dmg = max(1, me.maxHP / 5.5 * pow(foe.atk / max(1, me.def), 0.6) * roll())
-                myHP = max(0, myHP - dmg)
-                myHurtAt = now.addingTimeInterval(Self.lungeLength / 2)
-                popups.append(Popup(text: "-\(Int(dmg.rounded()))", at: myHurtAt, onFoe: false, color: Color(hex: 0xFF8A80)))
-                Haptics.play(7)
-                if myHP <= 0 { finish(.lost, now: myHurtAt); return }
+                let (eff, raw) = MoveBook.effect(m, on: me.types)
+                let strong = m == foe.strong && foe.moves.count > 1
+                let dmg = max(1, me.maxHP / 5.5 * pow(foe.atk / max(1, me.def), 0.6) * pow(Double(m.power) / 55, 0.5)
+                              * eff * Self.stab(m, foe) * roll())
+                hit(foe: false, move: m, dmg: dmg, raw: raw, crit: false, strong: strong, note: raw != 1, now: now)
             }
             let pace = pow(me.spe / max(1, foe.spe), 0.4)
             nextFoeAttack = now.addingTimeInterval(min(3.5, max(1.3, 2.3 * pace * Double.random(in: 0.8...1.2))))
