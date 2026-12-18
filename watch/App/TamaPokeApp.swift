@@ -14,6 +14,7 @@ struct TamaPokeApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                .crtScreen()
                 .environmentObject(game)
                 .environmentObject(sprites)
                 .onAppear { game.start() }
@@ -77,7 +78,7 @@ struct RootView: View {
             .tabViewStyle(.verticalPage)
         }
         .fullScreenCover(isPresented: .constant(game.state.awaitingStarter)) {
-            StarterView()
+            StarterView().crtScreen()  // a cover shows above the root's own overlay
         }
         #if DEBUG
         .overlay(alignment: .topLeading) {

@@ -12,6 +12,7 @@ struct TamaPokePhoneApp: App {
     var body: some Scene {
         WindowGroup {
             PhoneRoot()
+                .crtScreen()
                 .environmentObject(game)
                 .environmentObject(sprites)
                 .environmentObject(pair)
@@ -95,7 +96,7 @@ struct PhoneRoot: View {
             .ignoresSafeArea(.keyboard)
             .tint(BW.cursor)
             .fullScreenCover(isPresented: .constant(game.state.awaitingStarter)) {
-                StarterView()
+                StarterView().crtScreen()  // a cover shows above the root's own overlay
             }
         }
     }

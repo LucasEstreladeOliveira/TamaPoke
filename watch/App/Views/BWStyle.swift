@@ -324,3 +324,46 @@ struct MiniCommand: View {
         .frame(maxWidth: .infinity)
     }
 }
+
+/// The look of an old CRT over the whole screen, as on the Pokémon Center PC
+/// (esp32/core/src/screen.rs): every other row of pixels a little darker, and
+/// the edges a little darker than the middle. It's drawn once per size and
+/// passes every touch through.
+struct CRTScreen: View {
+    /// How dark the gaps between the lines are (the PC's 0.72 leaves 0.28).
+    var lines = 0.28
+    var corners = 0.18
+
+    var body: some View {
+        ZStack {
+            Canvas { ctx, size in
+                // a line every point, half a point thick: one pixel of line and
+                // one of gap on the watch (2x), a pixel and a half of three on
+                // the iPhone (3x), whose finer pixels would hide 1-pixel lines
+                var path = Path()
+                var y = 0.5
+                while y < size.height {
+                    path.addRect(CGRect(x: 0, y: y, width: size.width, height: 0.5))
+                    y += 1
+                }
+                ctx.fill(path, with: .color(.black.opacity(lines)))
+            }
+            GeometryReader { g in
+                // the corners darkest, whatever the screen's size
+                RadialGradient(colors: [.clear, .clear, .black.opacity(corners)], center: .center, startRadius: 0,
+                               endRadius: hypot(g.size.width, g.size.height) / 2)
+            }
+        }
+        .drawingGroup()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .ignoresSafeArea()
+    }
+}
+
+extension View {
+    /// The CRT look over this view (see CRTScreen).
+    func crtScreen() -> some View {
+        overlay { CRTScreen() }
+    }
+}
