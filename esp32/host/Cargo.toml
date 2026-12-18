@@ -1,0 +1,10 @@
+[package]
+name = "tamapoke-link-host"
+version = "0.1.0"
+edition = "2021"
+description = "TamaPoke Link's core served from a Mac (tests, the DSi app on the Mac) and the pack's table builder"
+
+[dependencies]
+tamapoke-link-core = { path = "../core" }
+serde_json = { version = "1", features = ["preserve_order"] }
+getrandom = "0.2"

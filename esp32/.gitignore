@@ -1,0 +1,8 @@
+# TamaPoke Link on the ESP32-S3: build output and the data pack (made from your ROM: never commit it)
+target/
+device/target/
+device/.embuild/
+device/sdkconfig
+pack/
+pack-littlefs.bin
+__pycache__/

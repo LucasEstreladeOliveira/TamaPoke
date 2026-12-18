@@ -1,0 +1,42 @@
+# --- Board: ESP32-S3-WROOM-1 N16R8 (16 MB quad flash, 8 MB octal PSRAM)
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+# relative to the ESP-IDF build folder, target/<triple>/<profile>/build/esp-idf-sys-*/out
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="../../../../../../../partitions.csv"
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+
+# --- PSRAM: octal, used by malloc for anything over 4 KB (saves, the pack's
+# tables, big JSON), so internal RAM keeps Wi-Fi, lwIP and the stacks.
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_SPEED_80M=y
+CONFIG_SPIRAM_USE_MALLOC=y
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=4096
+CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL=65536
+CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=n
+
+# --- Stacks: Rust needs more than C. The main task runs the boot and the Wi-Fi
+# watchdog; each connection gets its own thread (see net.rs).
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=24576
+CONFIG_PTHREAD_TASK_STACK_SIZE_DEFAULT=16384
+CONFIG_ESP_SYSTEM_EVENT_TASK_STACK_SIZE=4096
+CONFIG_FREERTOS_HZ=1000
+
+# --- Network: a few sockets for the DSi, the watch and discovery.
+CONFIG_LWIP_MAX_SOCKETS=12
+CONFIG_LWIP_SO_RCVBUF=y
+CONFIG_LWIP_LOCAL_HOSTNAME="tamapoke"
+CONFIG_LWIP_SNTP_UPDATE_DELAY=3600000
+
+# --- Crypto: hardware SHA for mbedTLS (the core's SHA-256 is plain Rust)
+CONFIG_MBEDTLS_HARDWARE_SHA=y
+
+# --- LittleFS: names up to 64 bytes, as tools/esp32_pack.py writes them
+CONFIG_LITTLEFS_OBJ_NAME_LEN=64
+CONFIG_LITTLEFS_SPIFFS_COMPAT=n
+
+# --- Watchdog: a 1 MB save is checked in one go; give it room
+CONFIG_ESP_TASK_WDT_TIMEOUT_S=30
+
+CONFIG_LOG_DEFAULT_LEVEL_INFO=y

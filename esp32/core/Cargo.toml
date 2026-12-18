@@ -1,0 +1,17 @@
+[package]
+name = "tamapoke-link-core"
+version = "0.1.0"
+edition = "2021"
+description = "TamaPoke Link without the hardware: saves, PK5 records, the Pokémon rules and every route"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = { version = "0.10", default-features = false }
+crc32fast = { version = "1", default-features = false }
+base64 = "0.22"
+postcard = { version = "1", features = ["alloc"] }
+miniz_oxide = "0.8"
+
+[dev-dependencies]
+hex = "0.4"

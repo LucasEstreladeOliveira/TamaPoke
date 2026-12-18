@@ -1,0 +1,10 @@
+# TamaPoke Link on an ESP32-S3. `core` is the whole link with no hardware in it
+# (cargo test runs it here); `host` serves it from a Mac for tests and builds the
+# data pack's tables; `device` (its own workspace: the ESP toolchain) is the firmware.
+[workspace]
+resolver = "2"
+members = ["core", "host"]
+exclude = ["device"]
+
+[profile.release]
+opt-level = "s"

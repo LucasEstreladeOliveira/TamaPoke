@@ -1,0 +1,17 @@
+[build]
+target = "xtensa-esp32s3-espidf"
+
+[target.xtensa-esp32s3-espidf]
+linker = "ldproxy"
+# cargo run: flash with the partition table below and open the serial console
+runner = "espflash flash --monitor --chip esp32s3 --flash-size 16mb --partition-table partitions.csv"
+rustflags = ["--cfg", "espidf_time64"]
+
+[unstable]
+build-std = ["std", "panic_abort"]
+
+[env]
+MCU = "esp32s3"
+# The ESP-IDF that esp-idf-sys downloads and builds (once, into .embuild/)
+ESP_IDF_VERSION = "v5.4.2"
+ESP_IDF_TOOLS_INSTALL_DIR = "workspace"
