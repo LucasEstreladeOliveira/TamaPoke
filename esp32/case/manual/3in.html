@@ -58,6 +58,8 @@ th{font-weight:600;color:var(--soft);font-size:14px}
 figcaption{font-size:14px;color:#c9d3ea;margin-top:8px}
 @media(max-width:820px){header .grid,.step{grid-template-columns:minmax(0,1fr)}.step .plate{order:-1}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--soft)}.stack td:empty{display:none}}
+@page{size:A4;margin:12mm 0}@page:first{margin-top:0}
+@media print{:root{color-scheme:light}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-size:13px}nav.scroll{display:none}.band{padding:16px 14mm}header.band{padding-bottom:0}header .grid,.step{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.step .plate{order:0}#wiring{break-before:page}.step,.plate,figure,tr,.diagram,pre,li,.tip{break-inside:avoid}h2,h3{break-after:avoid}.diagram svg{min-width:0}.gifs{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -79,7 +81,7 @@ figcaption{font-size:14px;color:#c9d3ea;margin-top:8px}
 </header>
 
 <nav class="scroll" aria-label="Sections">
-  <a href="#need">What you need</a><a href="#print">Printing</a><a href="#palenight">Palenight</a><a href="index.html">2-inch</a><a href="#stand">1 Stand</a><a href="#bezel">2 Bezel</a><a href="#display">3 Display</a><a href="#keyboard">4 Keyboard</a><a href="#sound">5 Sound</a><a href="#wiring">6 Wiring</a><a href="#board">7 Board</a><a href="#lid">8 Lid</a><a href="#flash">9 Flash</a><a href="#on">Turn it on</a>
+  <a href="#need">What you need</a><a href="#print">Printing</a><a href="#palenight">Palenight</a><a href="index.html">2-inch</a><a href="#stand">1 Stand</a><a href="#bezel">2 Bezel</a><a href="#display">3 Display</a><a href="#keyboard">4 Keyboard</a><a href="#sound">5 Sound</a><a href="#wiring">6 Wiring</a><a href="#board">7 Board</a><a href="#lid">8 Lid</a><a href="#flash">9 Flash</a><a href="#on">Turn it on</a><a href="build-guide-3in.pdf">PDF</a>
 </nav>
 
 <main>
@@ -176,7 +178,7 @@ figcaption{font-size:14px;color:#c9d3ea;margin-top:8px}
 <pre><code>cargo install espup ldproxy espflash --locked
 espup install --targets esp32s3
 python3 -m pip install --user littlefs-python ndspy</code></pre>
-        <p>Plug the DSi's SD card into the Mac, and connect the board with a USB-C cable through the back of the case. The data pack (game tables, Pokédex, maps, sprites and the PC sound) goes onto the board first, then the firmware:</p>
+        <p>Plug the DSi's SD card into the Mac, and connect the board with a USB cable through the back of the case. The data pack (game tables, Pokédex, maps, sprites and the PC sound) goes onto the board first, then the firmware:</p>
 <pre><code>python3 tools/esp32_pack.py --flash
 . ~/export-esp.sh
 cd esp32/device &amp;&amp; cargo run --release --features screen-3in</code></pre>
@@ -195,7 +197,7 @@ python3 tools/esp32_pack.py --flash --boot-sound NAME</code></pre>
 <section class="band dark" id="on" style="padding-top:0">
   <div class="wrap">
     <h2>Turn it on</h2>
-    <p>Plug in a 5 V USB-C charger. The screen turns on like an old CRT set while the PC sound plays: a dot of light, a line across the middle, then your last box opens out of it and slowly warms up to full colour while the PC joins your Wi-Fi. Open TamaPoke Link on the DSi, and the first box of your save fills the screen. Scanlines stay on the screen the whole time, as on a real CRT.</p>
+    <p>Plug in a 5 V USB charger. The screen turns on like an old CRT set while the PC sound plays: a dot of light, a line across the middle, then your last box opens out of it and slowly warms up to full colour while the PC joins your Wi-Fi. Open TamaPoke Link on the DSi, and the first box of your save fills the screen. Scanlines stay on the screen the whole time, as on a real CRT.</p>
     <p>To turn it off, hold the big round button for 2 seconds: the picture squeezes into a line, the line shrinks to a dot, and the dot fades out. The PC then sleeps. Press the button again to turn it back on. Unplugging it and plugging it back in also turns it on. Asleep, it still draws a little power from the USB charger.</p>
     <div class="gifs">
       <figure><img src="boot.gif" alt="The boot animation: a dot of light grows into a bright line across a black screen, the box picture opens out of the line washed out and grey, then warms up to full colour while a rolling bar fades, leaving fine scanlines." width="640" height="480" loading="lazy"><figcaption>Warming up: this plays while it joins the Wi-Fi</figcaption></figure>
@@ -211,14 +213,14 @@ python3 tools/esp32_pack.py --flash --boot-sound NAME</code></pre>
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 const buy = [
-  ['ESP32-S3-DevKitC-1-N16R8', 'Espressif\'s board with the WROOM-1 module: 16 MB flash, 8 MB PSRAM, 62.74 × 25.40 mm, two USB ports, header pins soldered pointing down'],
+  ['ESP32-S3-DevKitC-1-N16R8', 'Espressif\'s board with the WROOM-1 module: 16 MB flash, 8 MB PSRAM, 62.74 × 25.40 mm, two micro-USB ports, header pins soldered pointing down. Copies with two USB-C ports fit if they measure the same'],
   ['3.2-inch LCD', 'LCD wiki\'s "3.2inch SPI Module ILI9341", MSP3217 (or MSP3218, the same with an unused touch panel): 320 × 240, an 89.30 × 55.04 mm board with a 14-pin header'],
   ['MAX98357A amplifier board', 'I2S input, about 18 × 19 mm, pins soldered'],
   ['Speaker', '28 mm round, 4 or 8 Ω, 0.5 to 1 W, at most 5.5 mm deep'],
   ['Jumper wires', '13 female-to-female, 15 to 20 cm: 8 for the display, 5 for the amplifier'],
   ['Tactile switch', 'For the power button: 6 × 6 mm, 5 mm tall, through-hole (the common 4-pin kind)'],
   ['Two thin wires', '20 cm each, with a female socket on one end, soldered to the switch'],
-  ['USB-C cable and a 5 V charger', 'To power it, and to flash it from the Mac'],
+  ['USB cable and a 5 V charger', 'To fit the board: micro-USB for Espressif\'s own, USB-C for most copies. To power it, and to flash it from the Mac'],
 ];
 document.getElementById('buy').innerHTML = buy.map(([a, b]) => `<tr><td><b>${esc(a)}</b></td><td>${esc(b)}</td></tr>`).join('');
 
@@ -259,8 +261,8 @@ document.getElementById('steps').innerHTML = [
 ].join('');
 
 document.getElementById('steps2').innerHTML = [
-  step('board', 'Step 7', 'The board', 'board-3in.png', 'The ESP32-S3 board goes down onto the ridge inside, its USB-C ports at the back.',
-    `<ol><li>With all the wires on its pins, lower the board onto the ridge, chip side up, USB-C ports against the opening in the back wall.</li>
+  step('board', 'Step 7', 'The board', 'board-3in.png', 'The ESP32-S3 board goes down onto the ridge inside, its USB ports at the back.',
+    `<ol><li>With all the wires on its pins, lower the board onto the ridge, chip side up, USB ports against the opening in the back wall.</li>
      <li>It sits between four guides at its corners and against a low stop at the front, with the module's antenna sticking out over the stop. Its pins hang down on either side of the ridge.</li>
      <li>Tuck the wires down beside the ridge so they stay clear of the lid.</li></ol>`),
   step('inside', 'Check', 'Everything inside', 'inside-3in.png', 'A cut through the finished inside: the board on its ridge at the top, the display behind the screen, the speaker on the right wall and the amplifier on the floor.',
@@ -286,7 +288,7 @@ s += `<rect x="${x1 - 40}" y="${top0 - 14}" width="${x3 - x1 + 80}" height="${22
 s += `<rect x="${x1 + 12}" y="${top0}" width="${x3 - x1 - 24}" height="150" rx="4" fill="#c3c8cf"/>`;
 s += `<text x="${(x1 + x3) / 2}" y="${top0 + 80}" fill="#23272e" font-size="13" font-weight="600" text-anchor="middle" font-family="Inter,sans-serif">ESP32-S3</text>`;
 s += `<rect x="${(x1 + x3) / 2 - 30}" y="${top0 + 22 * step_ + 12}" width="22" height="16" rx="3" fill="#d9dde2"/><rect x="${(x1 + x3) / 2 + 8}" y="${top0 + 22 * step_ + 12}" width="22" height="16" rx="3" fill="#d9dde2"/>`;
-s += `<text x="${(x1 + x3) / 2}" y="${top0 + 22 * step_ + 48}" fill="#4a5470" font-size="12" text-anchor="middle" font-family="Inter,sans-serif">USB-C (to the back of the case)</text>`;
+s += `<text x="${(x1 + x3) / 2}" y="${top0 + 22 * step_ + 48}" fill="#4a5470" font-size="12" text-anchor="middle" font-family="Inter,sans-serif">USB (to the back of the case)</text>`;
 const used = new Set([...disp, ...amp, ...pow].map(w => w[1] + ':' + w[2]));
 J1.forEach((p, i) => {
   const u = used.has('J1:' + i);

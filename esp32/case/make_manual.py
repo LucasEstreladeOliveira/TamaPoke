@@ -222,7 +222,7 @@ def paint_screen(col, mask, nrm, eye, r, u, f, foc, W, H):
     dirs = f[None] + ((xs + 0.5 - W / 2) / foc)[:, None] * r[None] - ((ys + 0.5 - H / 2) / foc)[:, None] * u[None]
     t = (mc.BEZEL_T - eye[1]) / dirs[:, 1]
     hit = eye[None] + t[:, None] * dirs
-    ax, az = mc.SCREEN_C[0] + mc.DISP_ACTIVE_OFFSET[0], mc.Z0 + mc.SCREEN_C[1] + mc.DISP_ACTIVE_OFFSET[1]
+    ax, az = mc.SCREEN_C[0], mc.Z0 + mc.SCREEN_C[1]     # the picture, in the middle of the bezel
     uu = (hit[:, 0] - (ax - mc.DISP_ACTIVE[0] / 2)) / mc.DISP_ACTIVE[0]
     vv = ((az + mc.DISP_ACTIVE[1] / 2) - hit[:, 2]) / mc.DISP_ACTIVE[1]
     ok = (uu >= 0) & (uu < 1) & (vv >= 0) & (vv < 1)
@@ -245,6 +245,9 @@ def preview(palette, path):
 
 
 def main():
+    if '--pdf' in sys.argv:
+        # python3 make_manual.py --pdf: print both manual pages to PDF with Chrome
+        return write_pdfs()
     if '--page' in sys.argv:
         # python3 make_manual.py --page: only rewrite manual/3in.html from index.html
         return write_3in_page()
@@ -398,8 +401,50 @@ def write_3in_page():
         """The jumper wires end in sockets that push straight onto the pins, the display's and the board's.""")
     # flashing
     rep("""cd esp32/device &amp;&amp; cargo run --release</code></pre>""", """cd esp32/device &amp;&amp; cargo run --release --features screen-3in</code></pre>""")
+    rep('<a href="build-guide.pdf">PDF</a>', '<a href="build-guide-3in.pdf">PDF</a>')
     open(os.path.join(OUT, '3in.html'), 'w', encoding='utf-8').write(s)
     print('manual/3in.html')
+
+
+# a still frame for each animation in the PDF: warming up, the box, the line as it switches off
+STILLS = {'boot.gif': 20, 'screen.gif': 0, 'off.gif': 25}
+
+
+def write_pdfs():
+    """manual/build-guide.pdf and build-guide-3in.pdf: the two manual pages
+    printed by headless Chrome (CHROME=path to use another one), with every
+    picture loaded and each animation as one still frame."""
+    import base64
+    import io
+    import shutil
+    import subprocess
+    import tempfile
+    chrome = os.environ.get('CHROME', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
+    stills = {}
+    for name, n in STILLS.items():
+        im = Image.open(os.path.join(OUT, name))
+        im.seek(n)
+        buf = io.BytesIO()
+        im.convert('RGB').save(buf, 'PNG')
+        stills[name] = 'data:image/png;base64,' + base64.b64encode(buf.getvalue()).decode()
+    profile = tempfile.mkdtemp()
+    try:
+        for page, pdf in (('index.html', 'build-guide.pdf'), ('3in.html', 'build-guide-3in.pdf')):
+            s = open(os.path.join(OUT, page), encoding='utf-8').read().replace(' loading="lazy"', '')
+            for name, uri in stills.items():
+                s = s.replace(f'src="{name}"', f'src="{uri}"')
+            tmp = os.path.join(OUT, '.print-' + page)    # next to the pictures, so their paths work
+            open(tmp, 'w', encoding='utf-8').write(s)
+            try:
+                subprocess.run([chrome, '--headless', '--disable-gpu', '--no-pdf-header-footer',
+                                f'--user-data-dir={profile}', '--virtual-time-budget=20000',
+                                f'--print-to-pdf={os.path.join(OUT, pdf)}', 'file://' + tmp],
+                               check=True, capture_output=True)
+            finally:
+                os.remove(tmp)
+            print('manual/' + pdf)
+    finally:
+        shutil.rmtree(profile, ignore_errors=True)
 
 
 if __name__ == '__main__':

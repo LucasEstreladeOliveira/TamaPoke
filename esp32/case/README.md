@@ -18,7 +18,7 @@ and the same white border around it as around the screen. Under the round
 button is a 6 × 6 mm tactile switch in a pocket; the button's flange is held
 in under the panel, and the switch's two wires run back through a channel and
 a hole in the front wall into the body. The board lies on a ridge inside, near the
-top, with its pin rows free on both sides for the wires, and its USB-C ports
+top, with its pin rows free on both sides for the wires, and its USB ports
 come out through the back. The speaker rests on a ledge between two posts
 inside the right wall, and the amplifier is taped to the floor. Two capped
 plungers through the lid press the board's BOOT and RST buttons. The lid pulls
@@ -34,15 +34,18 @@ exploded views, the wiring and the flashing.
 - Espressif's ESP32-S3-DevKitC-1-N16R8 (v1.1), from Espressif's dimension
   drawing: 62.74 × 25.40 mm, the WROOM-1 module's antenna sticking out 6.4 mm
   past the far end, header pins pointing down, BOOT and RST about 13.9 mm from
-  the USB end and about 5 mm either side of the middle. Boards from other
-  makers often differ;
+  the USB end and about 5 mm either side of the middle. Espressif's own
+  has two micro-USB ports; the 30 × 12 mm opening in the back also takes
+  USB-C plugs, so copies with USB-C fit if their size and buttons match.
+  Boards from other makers often differ;
 - Waveshare's 2inch LCD Module (ST7789, 320 × 240, IPS): a 58 × 35 mm board,
   4 mm from the front of the glass to the back of the board, a 40.8 × 30.6 mm
   picture centred on the board;
 - a 28 mm round speaker, at most 5.5 mm deep, and a MAX98357A amplifier board.
 
 Measure yours, change `BOARD_*`, `ANTENNA_OUT`, `BUTTONS`, `DISP_*` and `SPEAKER` at the top
-of the script (`DISP_ACTIVE_OFFSET` if the picture isn't centred on the board),
+of the script (`DISP_ACTIVE_OFFSET` if the picture isn't centred on the board:
+the pocket then moves the board so the picture stays in the middle of the bezel),
 and run it again. The keyboard's size, slope and key rows are there too
 (`DECK_*`, `KEY_*`).
 
@@ -50,6 +53,7 @@ and run it again. The keyboard's size, slope and key rows are there too
 python3 -m pip install --user manifold3d trimesh numpy pillow
 python3 esp32/case/make_case.py
 python3 esp32/case/make_manual.py      # the manual's pictures, from the same geometry
+python3 esp32/case/make_manual.py --pdf   # manual/build-guide.pdf and build-guide-3in.pdf (needs Chrome)
 ```
 
 ## The 3-inch version
@@ -60,7 +64,9 @@ The same PC, 1.6 times bigger, for a 3.2-inch display: LCD wiki's 3.2-inch SPI
 module with an ILI9341 (MSP3217, or MSP3218 with an unused touch panel; its
 board 89.30 × 55.04 mm, from its outline drawing). It's 106 × 195 × 229 mm.
 The display is 320 × 240 like the 2-inch one, so the picture is the same, only
-bigger. The bought parts, the walls, the clearances, the power switch and the
+bigger. Its picture is 2.95 mm off-centre on its board (towards the end
+without the header), so the board sits 2.95 mm to the right in its pocket and
+the picture is in the middle of the bezel. The bought parts, the walls, the clearances, the power switch and the
 speaker keep their sizes.
 
 ```sh
@@ -154,6 +160,6 @@ The manual has the pictures. In short:
 6. Wire the display, the amplifier and the power switch (GPIO7 and GND) to
    the board's pins
    (`esp32/README.md` has the pins).
-7. Lay the board on the ridge between its four guides, USB-C at the back.
+7. Lay the board on the ridge between its four guides, USB ports at the back.
 8. Press the lid on and drop the two caps into its holes. The cap over the
    button marked BOOT opens the setup page.

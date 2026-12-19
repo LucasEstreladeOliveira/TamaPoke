@@ -9,7 +9,7 @@ the right side plays the game's PC sound when the link boots.
 The screen is a real one: a 2-inch 320x240 IPS SPI display (Waveshare
 "2inch LCD Module", 58 x 35 mm) sits in a pocket behind the navy bezel and
 shows the first box of your save. The board lies on a ridge near the top, its
-pin rows free on both sides for the display's wires, USB-C ports through the
+pin rows free on both sides for the display's wires, USB ports through the
 back wall; two capped plungers through the lid press its BOOT and RST buttons. Measure your
 board, display and speaker and set BOARD_*, BUTTONS, DISP_* and SPEAKER below,
 then:
@@ -46,7 +46,7 @@ PIN_FIRST = 1.4         # the first pin's centre, from the far (antenna) edge
 USB_X = (6.0, -6.7)     # the UART and USB ports' centres (+ right, seen from the front of the case)
 PCB = 1.6
 PINS_BELOW = 8.5        # header pins soldered pointing down (0 if none)
-PARTS_ABOVE = 3.5       # tallest part on top (USB-C, the module's shield)
+PARTS_ABOVE = 3.5       # tallest part on top (the USB sockets, the module's shield)
 BUTTON_H = 2.0          # how far the buttons stand above the board
 # (distance from the USB edge, offset from the board's centre line; + is to the
 # right seen from the front of the case, i.e. the left of the board seen from
@@ -94,7 +94,7 @@ GREY_KEYS = [(12.5, 25.0), (24.0, 25.0)]     # centres
 GREY_SIZE = (8.0, 4.5)
 CYAN_KEYS = [(12.5, 12.5), (21.0, 12.5), (29.5, 12.5)]
 CYAN_SIZE = (3.4, 11.0)
-CYAN_TILT = -35.0                            # degrees, leaning right like the sprite's
+CYAN_TILT = -35.0                            # degrees, leaning right like the sprite's (their ends are round)
 ROUND_KEY = (48.5, 15.0, 8.5)                # centre u, v and radius
 KEY_UP = 1.6                                 # how far the keys stand above the deck
 ROUND_UP = 3.6                               # the round button's dome
@@ -215,6 +215,10 @@ assert BOARD_W + 4 < W - 2 * WALL, 'the board is too wide for the case'
 assert DISP_PCB[0] + 0.4 < W - 2 * WALL, 'the display is too wide for the case'
 assert BEZEL_T + DISP_STACK + 1.2 < FRONT, 'the front wall is too thin for the display'
 SCREEN_C = (W / 2, (SCREEN_Z[0] + SCREEN_Z[1]) / 2)  # the screen's centre on the front (x, z from the body's bottom)
+# the display's board sits off-centre so that its picture is in the middle of the bezel
+DISP_C = (SCREEN_C[0] - DISP_ACTIVE_OFFSET[0], SCREEN_C[1] - DISP_ACTIVE_OFFSET[1])
+assert DISP_C[0] + DISP_PCB[0] / 2 + 0.2 < W - WALL - 0.8 and DISP_C[0] - DISP_PCB[0] / 2 - 0.2 > WALL + 0.8, \
+    'the display runs into a side wall'
 
 px0, px1 = SIDE, W - SIDE                            # the screen's sides
 
@@ -249,8 +253,8 @@ def key_shapes(kind, grow=0.0):
                              u + GREY_SIZE[0] / 2 + grow, v + GREY_SIZE[1] / 2 + grow, 1.0))
     elif kind == 'cyan':
         for (u, v) in CYAN_KEYS:
-            out.append(CrossSection.square([CYAN_SIZE[0] + 2 * grow, CYAN_SIZE[1] + 2 * grow], center=True)
-                       .rotate(CYAN_TILT).translate([u, v]))
+            a, b = CYAN_SIZE[0] / 2 + grow, CYAN_SIZE[1] / 2 + grow
+            out.append(rrect(-a, -b, a, b, a).rotate(CYAN_TILT).translate([u, v]))   # round ends
     else:
         u, v, r = ROUND_KEY
         out.append(CrossSection.circle(r + grow, SEG).translate([u, v]))
@@ -321,7 +325,7 @@ def make(fit):
     # front recesses: the screen and the key panel
     body -= front(px0, px1, Z0 + SCREEN_Z[0], Z0 + SCREEN_Z[1], 2.0, -1, BEZEL_T)
     dw, dh = DISP_PCB[0] / 2 + 0.2, DISP_PCB[1] / 2 + 0.2
-    body -= front(SCREEN_C[0] - dw, SCREEN_C[0] + dw, Z0 + SCREEN_C[1] - dh, Z0 + SCREEN_C[1] + dh, 0.5, BEZEL_T - 0.01, FRONT + 1)
+    body -= front(DISP_C[0] - dw, DISP_C[0] + dw, Z0 + DISP_C[1] - dh, Z0 + DISP_C[1] + dh, 0.5, BEZEL_T - 0.01, FRONT + 1)
     # the keyboard's tongue goes into a slot
     body -= front(px0, px1, deck_z0 + 2.0, deck_zb - 3.0, 1.0, -1, 3.0)
     # and the power button's wires go on through the wall
@@ -345,7 +349,7 @@ def make(fit):
         post = Manifold.hull(box(xi - deep, y0, sz - SPK_R - 2, xi + 0.5, y0 + 2.0, sz + 8)
                              + box(xi - 0.01, y0, sz - SPK_R - 2 - deep, xi + 0.5, y0 + 2.0, sz + 8 + deep))
         body += post
-    # back: USB-C, and air on both sides of the platform
+    # back: the USB plugs, and air on both sides of the platform
     uw, uh = USB_CUT
     back = lambda x0, x1, z0, z1, r: rrect(x0, z0, x1, z1, r).extrude(WALL + 2).rotate([90, 0, 0]).translate([0, D + 1, 0])
     body -= back(CX - uw / 2, CX + uw / 2, usb_z - uh / 2, usb_z + uh / 2, 2.0)
@@ -363,7 +367,7 @@ def make(fit):
     # --- the screen: a navy bezel with a window onto the display's picture,
     # and two bars that hold the display in its pocket from behind
     so = rrect(px0 + fit, Z0 + SCREEN_Z[0] + fit, px1 - fit, Z0 + SCREEN_Z[1] - fit, 2.0)
-    ax, az = SCREEN_C[0] + DISP_ACTIVE_OFFSET[0], Z0 + SCREEN_C[1] + DISP_ACTIVE_OFFSET[1]
+    ax, az = SCREEN_C[0], Z0 + SCREEN_C[1]          # the picture, in the middle
     aw, ah = DISP_ACTIVE[0] / 2 + 0.6, DISP_ACTIVE[1] / 2 + 0.6
     si = rrect(ax - aw, az - ah, ax + aw, az + ah, 1.0)
     p['screen_bezel'] = front_shape(so - si, 0.0, BEZEL_T)
@@ -371,10 +375,10 @@ def make(fit):
     dw, dh = DISP_PCB[0] / 2 - 0.3 - fit, DISP_PCB[1] / 2 + 0.2   # clear of the pocket's rounded corners
     bars = None
     for sz in (-1, 1):
-        z0 = Z0 + SCREEN_C[1] + (dh - 4.0 if sz > 0 else -dh)
+        z0 = Z0 + DISP_C[1] + (dh - 4.0 if sz > 0 else -dh)
         spans = [(-dw, dw)] if DISP_HOLDER_PADS is None else [(-dw, -dw + DISP_HOLDER_PADS), (dw - DISP_HOLDER_PADS, dw)]
         for a, b in spans:
-            bar = box(SCREEN_C[0] + a, hold_y0, z0, SCREEN_C[0] + b, FRONT, z0 + 4.0)
+            bar = box(DISP_C[0] + a, hold_y0, z0, DISP_C[0] + b, FRONT, z0 + 4.0)
             bars = bar if bars is None else bars + bar
     p['screen_holder'] = bars
     # --- the keyboard: a wedge in the body's colour, as wide as the body, its
@@ -451,7 +455,7 @@ def hardware():
     """Stand-ins for the bought parts, in place (for the manual's pictures; not
     printed): the board, the display, the amplifier and the speaker."""
     h = {}
-    # the ESP32-S3 board: a black board, the module's can, two USB-C, the pins below
+    # the ESP32-S3 board: a black board, the module's can, two USB sockets, the pins below
     z0, z1 = Z0 + shelf, Z0 + pcb_top
     h['esp32_pcb'] = box(CX - BOARD_W / 2, board_y0, z0, CX + BOARD_W / 2, board_y1, z1, 0.8)
     m0 = board_y0 - ANTENNA_OUT                                                     # the module, 18 x 25.5 mm
@@ -478,7 +482,7 @@ def hardware():
     h['esp32_header'] = strips
     h['esp32_pins'] = pins
     # the display: its glass in front, its board behind, the cable's socket on the back
-    cx, cz = SCREEN_C[0], Z0 + SCREEN_C[1]
+    cx, cz = DISP_C[0], Z0 + DISP_C[1]
     yb = BEZEL_T + DISP_STACK
     h['display_pcb'] = box(cx - DISP_PCB[0] / 2, yb - 1.6, cz - DISP_PCB[1] / 2, cx + DISP_PCB[0] / 2, yb, cz + DISP_PCB[1] / 2)
     gx, gz = cx + DISP_ACTIVE_OFFSET[0], cz + DISP_ACTIVE_OFFSET[1]
@@ -590,7 +594,7 @@ def main():
     print(f'case: {hi[0] - lo[0]:.0f} x {hi[1] - lo[1]:.0f} x {hi[2] - lo[2]:.0f} mm (w x d x h)')
     for name, t in multi.items():
         print(f'  {name:13s} {t.volume / 1000:6.1f} cm³')
-    print(f'board platform at {Z0 + shelf:.1f} mm, USB-C centre {usb_z:.1f} mm above the table')
+    print(f'board platform at {Z0 + shelf:.1f} mm, USB centre {usb_z:.1f} mm above the table')
 
 
 if __name__ == '__main__':
