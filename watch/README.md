@@ -51,6 +51,9 @@ Swipe up and down (or turn the Digital Crown) between five pages:
 - **PC** (with [TamaPoke Link](../link/README.md) on your Mac): trade
   Pokémon with a Pokémon Boundless Black 2 save. **Sync with PC** on the team card brings in the
   ones you sent from the page, and **Status → Send to PC** sends one back.
+  A pet that says **farewell** goes there too: its goodbye plays, a blessed egg
+  takes its place, and the pet waits in the Mac's inbox for a box in the save.
+  If the Mac can't be reached, the app keeps it until the next sync.
 - **Care**: feeding (drag a berry to it: Cheri, Oran, Lum, Pecha or Sitrus; each species secretly loves one), candy, play, training, bath, sleep, pet.
 - **Bath**: scrub your Pokémon with your finger. Suds foam up and the dirt fades;
   once it's clean, water rinses it and it sparkles. The dirtier, the longer the scrub.

@@ -72,6 +72,7 @@ final class GameStore: ObservableObject {
         guard started else { return }
         tp_begin()
         caught = Self.loadCaught()
+        farewells = Self.loadFarewells()
         Wardrobe.shared.reload()
         syncClock()
         team = []   // so the visitors are read again too
@@ -235,6 +236,7 @@ final class GameStore: ObservableObject {
     private var teamKey: String {
         team.map { "\($0.isEgg ? 0 : $0.species)/\($0.shiny)/\(name(of: $0))/\($0.visitor)" }.joined(separator: ",")
             + "|" + caught.map(\.id).joined(separator: ",")   // a catch to send is a change too
+            + "|" + farewells.map(\.id).joined(separator: ",")   // and so is a goodbye
     }
 
     // MARK: Pokémon caught in wild battles, waiting to go to the PC
@@ -269,6 +271,48 @@ final class GameStore: ObservableObject {
         syncIfTeamChanged()   // send it on its way (the team key includes catches)
     }
 
+    // MARK: Pokémon that said farewell, waiting to go to the PC
+
+    /// A pet that lived its full life here and said goodbye: instead of leaving
+    /// for good, it goes into a PC box of the game save (as "Send to PC" does).
+    /// It's kept here until the Mac has it, so a goodbye with the Mac off isn't lost.
+    struct Farewell: Codable, Identifiable {
+        let id: String
+        let species: Int
+        let level: Int
+        let shiny: Bool
+        let nick: String
+        let genes: [Int]
+        let bond: Int
+        let at: Date
+    }
+
+    @Published private(set) var farewells: [Farewell] = GameStore.loadFarewells()
+    static let farewellsKey = "farewell.pending"
+
+    private static func loadFarewells() -> [Farewell] {
+        guard let d = UserDefaults.standard.data(forKey: farewellsKey) else { return [] }
+        return (try? JSONDecoder().decode([Farewell].self, from: d)) ?? []
+    }
+
+    private func saveFarewells() {
+        UserDefaults.standard.set(try? JSONEncoder().encode(farewells), forKey: Self.farewellsKey)
+    }
+
+    /// Hand the goodbyes to the Mac; each leaves the list once the Mac has it.
+    private func sendFarewells() async -> [String] {
+        var sent: [String] = []
+        for f in farewells {
+            let body = LinkClient.Deposit(id: f.id, slot: -1, species: f.species, level: f.level, shiny: f.shiny,
+                                          nick: f.nick, genes: f.genes, bond: f.bond, raw: nil)
+            guard (try? await LinkClient.post("/api/watch/deposit", body, as: LinkClient.OK.self)) != nil else { break }
+            farewells.removeAll { $0.id == f.id }
+            saveFarewells()
+            sent.append(f.nick.isEmpty ? Dex.name(f.species) : f.nick)
+        }
+        return sent
+    }
+
     /// Hand the catches to the Mac; each leaves the list once the Mac has it.
     private func sendCatches() async -> [String] {
         var sent: [String] = []
@@ -291,7 +335,7 @@ final class GameStore: ObservableObject {
         #if os(iOS)
         return   // the watch syncs with the PC by itself; the iPhone when asked (two at once could fetch twice)
         #endif
-        guard LinkConfig.isConfigured, !link.syncing, pendingSync == nil, !team.isEmpty || !caught.isEmpty else { return }
+        guard LinkConfig.isConfigured, !link.syncing, pendingSync == nil, !team.isEmpty || !caught.isEmpty || !farewells.isEmpty else { return }
         let key = teamKey
         guard key != syncedKey else { return }
         if key == failedKey, Date().timeIntervalSince(failedAt) < 3600 { return }
@@ -359,6 +403,7 @@ final class GameStore: ObservableObject {
                                                as: LinkClient.OK.self)
             }
             sent += await sendCatches()
+            sent += await sendFarewells()
             link.waiting = reply.outbox.filter { !have.contains($0.id) && !arrived.contains($0.id) }.count
             link.lastSync = Date()
             link.failed = false
@@ -497,7 +542,39 @@ final class GameStore: ObservableObject {
     }
     func evolve() { act { tp_evolve() } }
     func declineEvolve() { act { tp_decline_evolve() } }
-    func farewell() { act { tp_farewell() } }
+    /// Say goodbye: the pet's farewell plays, a blessed egg takes its place, and
+    /// the pet itself goes to a PC box of the game save (through TamaPoke Link).
+    func farewell() {
+        let s = state
+        act { tp_farewell() }
+        guard state.ceremony == UInt8(TP_CER_FAREWELL), !s.isEgg, !s.visitor else { return }
+        farewells.append(Farewell(id: "farewell-" + UUID().uuidString, species: Int(s.species), level: Int(s.level),
+                                  shiny: s.shiny, nick: s.nick, genes: s.genes, bond: Int(s.bond), at: Date()))
+        saveFarewells()
+        changed()   // the other device keeps the goodbye too, until the Mac has it
+        sendFarewellsSoon()
+    }
+
+    /// Send the goodbyes now if the Mac can be reached (on the iPhone too,
+    /// which otherwise syncs only when asked); if not, the next sync takes them.
+    private func sendFarewellsSoon() {
+        guard LinkConfig.isConfigured else { return }
+        #if os(iOS)
+        Task {
+            guard !link.syncing else { return }
+            link.syncing = true
+            let sent = await sendFarewells()
+            link.syncing = false
+            if !sent.isEmpty {
+                link.message = sent.joined(separator: ", ") + " went to the PC."
+                link.lastSync = Date()
+                changed()
+            }
+        }
+        #else
+        syncIfTeamChanged()
+        #endif
+    }
     func declineFarewell() { act { tp_decline_farewell() } }
     func runaway() { act { tp_runaway() } }
     func release() { act { tp_release() } }

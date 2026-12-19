@@ -34,7 +34,7 @@ final class PairSync: NSObject, ObservableObject {
     var beforeSnapshot: (() -> Void)?
 
     /// The app's own keys that are part of the game (besides the engine's nvs.*).
-    static let appKeys: Set<String> = ["caught.pending", "link.received", Wardrobe.storageKey]
+    static let appKeys: Set<String> = ["caught.pending", GameStore.farewellsKey, "link.received", Wardrobe.storageKey]
 
     private static let stampKey = "pair.stamp"
     private static let seededKey = "pair.seeded"

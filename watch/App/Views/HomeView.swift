@@ -116,7 +116,7 @@ struct HomeView: View {
             let done = s.evolveT > 0.88
             Caption(done ? "\(name) became \(Dex.name(Int(s.species)))!" : "What? \(Dex.name(Int(s.prevSpecies))) is evolving!")
         } else if s.ceremony == UInt8(TP_CER_FAREWELL) {
-            Caption("Goodbye, \(name)! Thank you ♥")
+            Caption("Goodbye, \(name)! See you in the PC ♥")
         } else if s.ceremony == UInt8(TP_CER_RUNAWAY) {
             Caption("\(name) ran away…")
         } else if s.ceremony == UInt8(TP_CER_RELEASE) {
@@ -274,7 +274,7 @@ struct DecisionSheet: View {
     private var message: String {
         switch kind {
         case .evolve: "Watch it transform, or keep its form for now (it asks again next level)."
-        case .farewell: "\(name) has lived a full life with you. Saying goodbye blesses your next egg."
+        case .farewell: "\(name) has lived a full life with you. It goes to a PC box in your game, and your next egg is blessed."
         case .runaway: "You left it without care for an hour. Letting it go makes your next egg a common one. Any care makes it stay."
         case .release: "It goes back to the wild and a new egg appears."
         }
