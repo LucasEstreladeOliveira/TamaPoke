@@ -54,7 +54,7 @@ struct HomeView: View {
             #endif
         }
         .toolbar(.hidden, for: .navigationBar)
-        .sheet(item: $dialog) { d in DecisionSheet(kind: d) }
+        .sheet(item: $dialog) { d in DecisionSheet(kind: d).crtScreen() }
         .onAppear {
             page = game.activeSlot
             #if DEBUG

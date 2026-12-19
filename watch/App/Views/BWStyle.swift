@@ -362,7 +362,9 @@ struct CRTScreen: View {
 }
 
 extension View {
-    /// The CRT look over this view (see CRTScreen).
+    /// The CRT look over this view (see CRTScreen). The app's root has it; a
+    /// sheet or full-screen cover shows above the root's overlay, so each
+    /// presented screen puts it on its own content too.
     func crtScreen() -> some View {
         overlay { CRTScreen() }
     }

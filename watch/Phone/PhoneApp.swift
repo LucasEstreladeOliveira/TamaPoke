@@ -89,7 +89,7 @@ struct PhoneRoot: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 #if DEBUG
-                .fullScreenCover(isPresented: $debugFeed) { FeedView().closeButton() }  // -feed: screenshots
+                .fullScreenCover(isPresented: $debugFeed) { FeedView().closeButton().crtScreen() }  // -feed: screenshots
                 #endif
                 MenuBar(tab: $tab)
             }

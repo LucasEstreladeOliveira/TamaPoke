@@ -125,9 +125,11 @@ struct StatusView: View {
                 }
             }
             .padding()
+            .frame(maxWidth: .infinity, maxHeight: .infinity)   // the scanlines cover the whole sheet
+            .crtScreen()
         }
-        .sheet(isPresented: $confirmRelease) { DecisionSheet(kind: .release) }
-        .sheet(isPresented: $confirmSend) { SendToPCSheet(slot: game.activeSlot) }
+        .sheet(isPresented: $confirmRelease) { DecisionSheet(kind: .release).crtScreen() }
+        .sheet(isPresented: $confirmSend) { SendToPCSheet(slot: game.activeSlot).crtScreen() }
     }
 
     /// A section: its band, then a light window with the rows.

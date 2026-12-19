@@ -60,7 +60,7 @@ struct TeamCard: View {
         .padding(.horizontal, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(BWBackground())
-        .fullScreenCover(isPresented: $showPark) { ParkView().closeButton() }
+        .fullScreenCover(isPresented: $showPark) { ParkView().closeButton().crtScreen() }
     }
 
     @ViewBuilder

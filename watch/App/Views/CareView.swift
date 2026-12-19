@@ -65,6 +65,7 @@ struct CareView: View {
                 }
             }
             .closeButton()
+            .crtScreen()   // a cover shows above the root's own scanlines
         }
     }
 }
