@@ -117,7 +117,7 @@ uint8_t battleMoveset(int16_t dex, uint16_t level, BMove out[4]) {
   if (!known(dex)) { out[0] = TACKLE; return 1; }
   const BattleSpeciesRow &s = BATTLE_SPECIES[dex];
   if (!s.count) {
-    uint8_t t = s.type[0] < TY_COUNT ? s.type[0] : TY_NORMAL;
+    uint8_t t = s.type[0] < TY_COUNT ? s.type[0] : (uint8_t)TY_NORMAL;
     out[0] = TACKLE;
     if (FALLBACK[t] == TACKLE) return 1;
     out[1] = FALLBACK[t];

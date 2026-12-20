@@ -1105,9 +1105,9 @@ void handleSerial() {
     startBattle(line.length() > 7 ? (int16_t)line.substring(7).toInt() : 0);
     Serial.println("DONE");
   } else if (line == "HEALTH") {
-    Serial.printf("up=%lus heap=%u min=%u psram=%u sd=%d mon=%d\n",
+    Serial.printf("up=%lus heap=%u min=%u psram=%lu sd=%d mon=%d\n",
                   (unsigned long)(millis() / 1000), ESP.getFreeHeap(),
-                  ESP.getMinFreeHeap(), ESP.getFreePsram(), sdReady, pmd.loaded || mon.loaded);
+                  ESP.getMinFreeHeap(), (unsigned long)ESP.getFreePsram(), sdReady, pmd.loaded || mon.loaded);
     Serial.println("DONE");
   } else if (line == "STATS") {
     Serial.printf("spec=%d nv=%u com=%u fel=%u ene=%u lim=%u desc=%u sd=%d mon=%d bat=%d usb=%d rtc=%u\n",
@@ -2361,7 +2361,7 @@ void startBattle(int16_t forceDex) {
   battleNotice = STR_COUNT;
   if (!pmd.loaded) battleNoticeFor(S_NO_SPRITES);  // sin sprites en la SD no hay combate
   else if (pet.energy < 10) battleNoticeFor(S_BTL_TIRED);
-  Serial.printf("BATTLE open heap=%u psram=%u\n", ESP.getFreeHeap(), ESP.getFreePsram());
+  Serial.printf("BATTLE open heap=%lu psram=%lu\n", (unsigned long)ESP.getFreeHeap(), (unsigned long)ESP.getFreePsram());
 }
 
 // carga el salvaje de la SD (bloquea ~0,2 s: se llama con "buscando" ya en pantalla)
@@ -2383,14 +2383,14 @@ static void battleLoadFoe() {
   battle.begin(me, foe, millis());
   battleStage = BTL_ON;
   sfxPlay(SFX_HATCH);
-  Serial.printf("BATTLE foe=%d lv=%u shiny=%d quick=%s strong=%s heap=%u psram=%u\n", dex, foe.level, shiny,
-                me.quick.name, me.strong.name, ESP.getFreeHeap(), ESP.getFreePsram());
+  Serial.printf("BATTLE foe=%d lv=%u shiny=%d quick=%s strong=%s heap=%lu psram=%lu\n", dex, foe.level, shiny,
+                me.quick.name, me.strong.name, (unsigned long)ESP.getFreeHeap(), (unsigned long)ESP.getFreePsram());
 }
 
 void leaveBattle() {
   battleOpen = false;
   foePmd.unload();
-  Serial.printf("BATTLE closed heap=%u psram=%u\n", ESP.getFreeHeap(), ESP.getFreePsram());
+  Serial.printf("BATTLE closed heap=%lu psram=%lu\n", (unsigned long)ESP.getFreeHeap(), (unsigned long)ESP.getFreePsram());
 }
 
 static bool battleCanGoAgain() {
@@ -2416,8 +2416,8 @@ void battleStep(uint32_t now) {
     uint16_t hits = battle.trainingHits();
     battleGain = pet.trainStrength(hits);  // el mismo premio que el saco y que el reloj
     battleMaxed = pet.trAtk >= 100;
-    Serial.printf("BATTLE %s hits=%u str+%u heap=%u psram=%u\n", battle.phase == BP_WON ? "won" : "lost", hits,
-                  battleGain, ESP.getFreeHeap(), ESP.getFreePsram());
+    Serial.printf("BATTLE %s hits=%u str+%u heap=%lu psram=%lu\n", battle.phase == BP_WON ? "won" : "lost", hits,
+                  battleGain, (unsigned long)ESP.getFreeHeap(), (unsigned long)ESP.getFreePsram());
   }
 }
 
