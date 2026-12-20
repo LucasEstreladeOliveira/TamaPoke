@@ -40,6 +40,7 @@
 #include "species.h"
 #include "dex.h"
 #include "pet.h"
+#include "battle.h"
 #include "sdmon.h"
 #include "rtcbat.h"
 #include "batcurve.h"
@@ -217,6 +218,26 @@ uint16_t sackHits = 0;
 float sackShake = 0;
 uint8_t sackGain = 0;
 bool sackNewHi = false;
+
+// combate salvaje (battle.h)
+WildBattle battle;
+PmdMon foePmd;                    // el Pokemon salvaje (PMD de la SD)
+bool battleOpen = false;
+enum : uint8_t { BTL_SEARCH, BTL_ON };
+uint8_t battleStage = BTL_SEARCH;
+bool battleSearchDrawn = false;   // el cartel "buscando" ya se vio: ahora se carga el salvaje
+int16_t battleForceDex = 0;       // BATTLE <dex> por serie
+bool battleRewarded = false;
+uint8_t battleGain = 0;
+bool battleMaxed = false;
+StrId battleNotice = STR_COUNT;   // aviso en vez de combate (sin sprites, cansado)
+uint32_t battleNoticeUntil = 0;
+void startBattle(int16_t forceDex);
+void leaveBattle();
+void battleTap(int16_t x, int16_t y);
+void battleSwipe(int dir);
+void battleStep(uint32_t now);
+void renderBattle();
 
 // las 9 especies con sprite propio en flash (respaldo sin SD): dex -> indice
 int flashIdxForDex(int16_t dex) {
@@ -772,6 +793,7 @@ void loop() {
   pollManualTimeSync();
   now = millis();  // un NTP manual puede haber esperado (con timeouts acotados)
   ensureMon();
+  battleStep(now);
 #if BOARD_AMOLED_175C
   updateScreenLock(now);
   now = millis();  // panel sleep/wake commands include controller settling delays
@@ -862,7 +884,7 @@ PowerCtx powerCtx(uint32_t now) {
   c.screenOff = c.screenOff || screenLock.blank(now);
 #endif
   c.sleeping = pet.sleeping;
-  c.gameOpen = gameOpen || sackOpen;
+  c.gameOpen = gameOpen || sackOpen || battleOpen;
   c.usb = usbPresent();
   c.charging = batCharging();
   c.batPct = batPercent();
@@ -1076,10 +1098,16 @@ void handleSerial() {
                   trainingCapture.tracing() ? "ON" : "OFF", (unsigned long)trainingCapture.traceDropped());
     Serial.println("DONE");
 #endif
+  } else if (line == "BATTLE" || line.startsWith("BATTLE ")) {
+    // combate salvaje sin pasar por la ficha; BATTLE <dex> fija el salvaje (pruebas)
+    cardOpen = galleryOpen = gameOpen = kbOpen = clockOpen = false;
+    if (battleOpen) leaveBattle();
+    startBattle(line.length() > 7 ? (int16_t)line.substring(7).toInt() : 0);
+    Serial.println("DONE");
   } else if (line == "HEALTH") {
-    Serial.printf("up=%lus heap=%u min=%u sd=%d mon=%d\n",
+    Serial.printf("up=%lus heap=%u min=%u psram=%u sd=%d mon=%d\n",
                   (unsigned long)(millis() / 1000), ESP.getFreeHeap(),
-                  ESP.getMinFreeHeap(), sdReady, pmd.loaded || mon.loaded);
+                  ESP.getMinFreeHeap(), ESP.getFreePsram(), sdReady, pmd.loaded || mon.loaded);
     Serial.println("DONE");
   } else if (line == "STATS") {
     Serial.printf("spec=%d nv=%u com=%u fel=%u ene=%u lim=%u desc=%u sd=%d mon=%d bat=%d usb=%d rtc=%u\n",
@@ -1271,7 +1299,7 @@ void handleTouch() {
     tXl = x;
     tYl = y;
     // pulsacion larga sin moverse sobre el bicho -> dialogo de soltar
-    if (!holdFired && !swallowGesture && !galleryOpen && !cardOpen && !kbOpen && !clockOpen && millis() - tStart > 3000 &&
+    if (!holdFired && !swallowGesture && !galleryOpen && !cardOpen && !kbOpen && !clockOpen && !battleOpen && millis() - tStart > 3000 &&
         abs(tXl - tX0) < 30 && abs(tYl - tY0) < 30 && inPetZone(tX0, tY0) &&
         !pet.isEgg() && !confirmUntil && !pet.ceremony) {
       confirmUntil = millis() + 10000;
@@ -1295,6 +1323,7 @@ void openClock();  // prototipo
 
 void onSwipeV(int dir) {
   if (pet.awaitingStarter()) return;  // bloqueado durante la eleccion de inicial
+  if (battleOpen) { battleSwipe(-1); return; }  // en combate cualquier deslizamiento esquiva
   if (gameOpen || galleryOpen || kbOpen || sackOpen || pet.ceremony) return;
   if (clockOpen) { clockOpen = false; return; }
   if (cardOpen) {
@@ -1312,6 +1341,7 @@ void onSwipeV(int dir) {
 // deslizar: dir +1 = hacia la derecha
 void onSwipe(int dir) {
   if (pet.awaitingStarter()) return;  // bloqueado durante la eleccion de inicial
+  if (battleOpen) { battleSwipe(dir); return; }
   if (gameOpen || kbOpen || clockOpen) return;
   if (cardOpen) {  // dentro de la ficha: cambiar entre las 4 paginas
     int p = (int)cardPage + (dir > 0 ? -1 : 1);  // izquierda avanza
@@ -1359,6 +1389,10 @@ void onTap(int16_t x, int16_t y) {
     }
     return;
   }
+  if (battleOpen) {
+    battleTap(x, y);
+    return;
+  }
   if (galleryOpen) {
     galleryTap(x, y);
     return;
@@ -1377,6 +1411,9 @@ void onTap(int16_t x, int16_t y) {
     else if (cardPage == 1 && y >= 300 && y <= 340 && x >= 96 + UI_DX && x <= 370 + UI_DX) {
       cardOpen = false;            // boton ENTRENAR FUERZA
       startSack();
+    } else if (cardPage == 1 && y >= 348 && y <= 388 && x >= 96 + UI_DX && x <= 370 + UI_DX) {
+      cardOpen = false;            // boton COMBATE SALVAJE
+      startBattle(0);
     } else {
       cardOpen = false;
     }
@@ -1735,7 +1772,7 @@ void printT(const char *s) {
 // mientras su "clave" no cambie no se repintan ni se vuelcan por QSPI.
 static bool staticScreen() {
   if (pet.awaitingStarter()) return true;
-  if (galleryOpen || gameOpen || sackOpen) return false;  // la galeria gestiona su propio repintado
+  if (galleryOpen || gameOpen || sackOpen || battleOpen) return false;  // la galeria gestiona su propio repintado
   if (kbOpen || clockOpen) return true;
   return cardOpen && cardPage != 0;  // la pagina 0 tiene el retrato animado
 }
@@ -1801,6 +1838,10 @@ bool render() {
   }
   if (sackOpen) {
     renderSack();
+    return true;
+  }
+  if (battleOpen) {
+    renderBattle();
     return true;
   }
   if (kbOpen) {
@@ -2278,6 +2319,451 @@ void renderGame() {
   flushUI();
 }
 
+// ---------- combate salvaje (battle.h: reglas portadas de la app del reloj) ----------
+// Un Pokemon salvaje del habitat del bicho, a un nivel parecido. Tocar = su
+// movimiento rapido (llena el medidor); el boton del medidor lleno = su movimiento
+// fuerte; deslizar = esquivar cuando el salvaje avisa con su "!". Ganar entrena la
+// FUERZA con Pet::trainStrength, como en el reloj.
+
+#define BTL_FOE_X (CX + 78)   // pies del salvaje
+#define BTL_FOE_Y 252
+#define BTL_ME_X (CX - 72)    // pies del tuyo
+#define BTL_ME_Y 404
+#define BTL_CHG_X (CX - 170)  // boton del movimiento fuerte
+#define BTL_CHG_Y (CY + 10)
+#define BTL_CHG_R 30
+
+void drawPmdActM(PmdMon &m, uint8_t actId, int cx, int groundY, uint32_t t, bool loop, bool sil, uint8_t maxS);
+
+static int pmdScale(PmdMon &m, uint8_t maxS) {  // la escala que elige drawPmdActM para Idle
+  uint8_t s = m.acts[PMD_IDLE].h ? 170 / m.acts[PMD_IDLE].h : 5;
+  if (s < 2) s = 2;
+  if (s > maxS) s = maxS;
+  return s;
+}
+static int pmdHeight(PmdMon &m, uint8_t maxS) {
+  const PmdAct &a = m.acts[PMD_IDLE];
+  return (a.base ? a.base : a.h) * pmdScale(m, maxS);
+}
+
+static void battleNoticeFor(StrId msg) {
+  battleNotice = msg;
+  battleNoticeUntil = millis() + 2500;
+}
+
+void startBattle(int16_t forceDex) {
+  if (pet.isEgg() || pet.sleeping || pet.ceremony) return;
+  battleOpen = true;
+  battleStage = BTL_SEARCH;
+  battleSearchDrawn = false;
+  battleForceDex = forceDex;
+  battleRewarded = false;
+  battleNotice = STR_COUNT;
+  if (!pmd.loaded) battleNoticeFor(S_NO_SPRITES);  // sin sprites en la SD no hay combate
+  else if (pet.energy < 10) battleNoticeFor(S_BTL_TIRED);
+  Serial.printf("BATTLE open heap=%u psram=%u\n", ESP.getFreeHeap(), ESP.getFreePsram());
+}
+
+// carga el salvaje de la SD (bloquea ~0,2 s: se llama con "buscando" ya en pantalla)
+static void battleLoadFoe() {
+  uint8_t bio = DEX_TBL[pet.speciesId].biome;
+  int16_t dex = 0;
+  bool shiny = false;
+  for (int tries = 0; tries < 6 && !foePmd.loaded; tries++) {
+    dex = battleForceDex > 0 && tries == 0 ? battleForceDex : battlePickFoe(bio, pet.speciesId, &shiny);
+    if (dex < 1 || dex > DEX_COUNT) continue;
+    if (shiny && !foePmd.load(dex, true)) shiny = false;  // sin shiny en la SD: el normal
+    if (!foePmd.loaded) foePmd.load(dex, false);
+    if (foePmd.loaded && !foePmd.has(PMD_IDLE)) foePmd.unload();
+  }
+  if (!foePmd.loaded) { battleNoticeFor(S_NO_SPRITES); return; }
+  Fighter me, foe;
+  battleFighter(me, pet.speciesId, pet.level(), pet.shiny, pet.atkStat(), pet.defStat(), pet.speStat());
+  battleWildFighter(foe, dex, battleFoeLevel(pet.level()), shiny);
+  battle.begin(me, foe, millis());
+  battleStage = BTL_ON;
+  sfxPlay(SFX_HATCH);
+  Serial.printf("BATTLE foe=%d lv=%u shiny=%d quick=%s strong=%s heap=%u psram=%u\n", dex, foe.level, shiny,
+                me.quick.name, me.strong.name, ESP.getFreeHeap(), ESP.getFreePsram());
+}
+
+void leaveBattle() {
+  battleOpen = false;
+  foePmd.unload();
+  Serial.printf("BATTLE closed heap=%u psram=%u\n", ESP.getFreeHeap(), ESP.getFreePsram());
+}
+
+static bool battleCanGoAgain() {
+  return !pet.isEgg() && !pet.sleeping && !pet.ceremony && pet.energy >= 10;
+}
+
+// el reloj del combate: danos que llegan, turnos del salvaje, sonidos y premio
+void battleStep(uint32_t now) {
+  if (!battleOpen) return;
+  if (battleNotice != STR_COUNT) {
+    if (!timeLeft(battleNoticeUntil)) leaveBattle();
+    return;
+  }
+  if (battleStage != BTL_ON) return;
+  battle.tick(now);
+  uint8_t ev = battle.takeEvents();
+  if (ev & BE_END) sfxPlay(battle.phase == BP_WON ? SFX_MEDAL : SFX_BYE);
+  else if (ev & BE_STRONG) sfxPlay(SFX_LEVEL);
+  else if (ev & BE_HIT_ME) sfxPlay(SFX_DENY);
+  else if (ev & (BE_TAP | BE_WARN | BE_DODGED)) sfxPlay(SFX_PLAY);
+  if (battle.over() && !battleRewarded) {
+    battleRewarded = true;
+    uint16_t hits = battle.trainingHits();
+    battleGain = pet.trainStrength(hits);  // el mismo premio que el saco y que el reloj
+    battleMaxed = pet.trAtk >= 100;
+    Serial.printf("BATTLE %s hits=%u str+%u heap=%u psram=%u\n", battle.phase == BP_WON ? "won" : "lost", hits,
+                  battleGain, ESP.getFreeHeap(), ESP.getFreePsram());
+  }
+}
+
+static bool inBox(int16_t x, int16_t y, int bx, int by, int bw, int bh) {
+  return x >= bx && x <= bx + bw && y >= by && y <= by + bh;
+}
+
+void battleTap(int16_t x, int16_t y) {
+  uint32_t now = millis();
+  if (battleNotice != STR_COUNT) { leaveBattle(); return; }
+  if (battleStage != BTL_ON) return;
+  switch (battle.phase) {
+    case BP_INTRO:
+      if (inBox(x, y, CX - 130, 372, 120, 44)) battle.fight(now);
+      else if (inBox(x, y, CX + 10, 372, 120, 44)) leaveBattle();
+      break;
+    case BP_FIGHT: {
+      if (inBox(x, y, CX - 50, 12, 100, 40)) { leaveBattle(); return; }  // huir: sin premio
+      int dx = x - BTL_CHG_X, dy = y - BTL_CHG_Y;
+      bool onCharge = dx * dx + dy * dy <= (BTL_CHG_R + 8) * (BTL_CHG_R + 8);
+      if (!(onCharge && battle.special(now))) battle.tap(now);
+      break;
+    }
+    default:  // resultado: LISTO / OTRA VEZ
+      if (WildBattle::since(now, battle.endAt) < 1100) return;
+      if (inBox(x, y, CX - 130, 302, 120, 44)) leaveBattle();
+      else if (inBox(x, y, CX + 10, 302, 120, 44) && battleCanGoAgain()) {
+        foePmd.unload();
+        startBattle(0);
+      }
+      break;
+  }
+}
+
+void battleSwipe(int dir) {
+  if (battleStage == BTL_ON && battle.phase == BP_FIGHT) battle.dodge(millis(), dir);
+}
+
+// un texto con sombra (legible sobre el paisaje)
+static void shadowText(const char *s, int x, int y, uint8_t size, uint16_t col) {
+  setSize(size);
+  gfx->setTextColor(RGB565_BLACK);
+  setCur(x + 1, y + 1);
+  printT(s);
+  gfx->setTextColor(col);
+  setCur(x, y);
+  printT(s);
+}
+
+// un cartel centrado: tamano 2 si cabe, si no 1
+static void battlePanel(const char *s, int y, uint16_t bg, uint16_t ink, int maxW) {
+  uint8_t size = textW(s, 2) + 24 <= maxW ? 2 : 1;
+  int w = textW(s, size) + 24, h = size == 2 ? 30 : 22;
+  gfx->fillRoundRect(CX - w / 2, y, w, h, 9, bg);
+  gfx->drawRoundRect(CX - w / 2, y, w, h, 9, UI_INK);
+  gfx->setTextColor(ink);
+  setSize(size);
+  setCur(centerX(s, size), y + (size == 2 ? 8 : 7));
+  printT(s);
+}
+
+static void battleButton(int x, int y, const char *label, uint16_t stripe) {
+  gfx->fillRoundRect(x, y, 120, 44, 10, UI_WHITE);
+  gfx->drawRoundRect(x, y, 120, 44, 10, UI_INK);
+  gfx->fillRoundRect(x + 6, y + 8, 8, 28, 3, stripe);
+  gfx->setTextColor(UI_INK);
+  setSize(2);
+  setCur(x + 66 - textW(label, 2) / 2, y + 14);
+  printT(label);
+}
+
+static uint16_t hpColour(double f) { return f > 0.5 ? UI_BAR_OK : f > 0.2 ? UI_BAR_WARN : UI_BAR_BAD; }
+
+static void battleStatBox(int x, int y, int w, const char *name, uint16_t level, double hp, double maxHP, bool numbers) {
+  int h = numbers ? 58 : 48;
+  gfx->fillRoundRect(x, y, w, h, 10, UI_BG_DAY);
+  gfx->drawRoundRect(x, y, w, h, 10, UI_INK);
+  gfx->setTextColor(UI_INK);
+  setSize(textW(name, 2) <= w - 16 ? 2 : 1);
+  setCur(x + 10, y + 7);
+  printT(name);
+  char lv[16];
+  snprintf(lv, sizeof(lv), T(S_LVL_FMT), level);
+  setSize(1);
+  setCur(x + 10, y + 31);
+  printT(lv);
+  int bx = x + 58, bw = w - 68;
+  double f = maxHP > 0 ? hp / maxHP : 0;
+  if (f < 0) f = 0;
+  gfx->fillRoundRect(bx, y + 30, bw, 9, 4, UI_TRACK);
+  int fw = (int)(bw * f);
+  if (fw > 2) gfx->fillRoundRect(bx, y + 30, fw, 9, 4, hpColour(f));
+  if (numbers) {
+    char n[16];
+    snprintf(n, sizeof(n), "%u/%u", (unsigned)ceil(hp > 0 ? hp : 0), (unsigned)maxHP);
+    setCur(x + w - 10 - textW(n, 1), y + 44);
+    printT(n);
+  }
+}
+
+// un Pokemon del combate: su accion (quieto, ataque, dano) y su movimiento
+static void drawFighter(PmdMon &m, bool isFoe, uint32_t now) {
+  const WildBattle &b = battle;
+  int x = isFoe ? BTL_FOE_X : BTL_ME_X, y = isFoe ? BTL_FOE_Y : BTL_ME_Y;
+  int tx = isFoe ? BTL_ME_X : BTL_FOE_X, ty = isFoe ? BTL_ME_Y : BTL_FOE_Y;
+  float dx = 0, dy = 0;
+  // entrada: se deslizan desde su lado
+  float u = WildBattle::since(now, b.introAt) / 600.0f;
+  if (u < 1) dx += (isFoe ? 1 : -1) * (1 - u) * (1 - u) * 160;
+  uint8_t act = PMD_IDLE;
+  uint32_t t0 = b.introAt;
+  bool loop = true;
+  // embestida hacia el otro: un seno durante LUNGE_MS
+  int32_t at = WildBattle::since(now, isFoe ? b.foeStrikeAt : b.lastTackle);
+  if (at >= 0 && at < (isFoe ? 500 : 450)) {
+    act = PMD_ATTACK; t0 = isFoe ? b.foeStrikeAt : b.lastTackle; loop = false;
+    if (at < (int32_t)WildBattle::LUNGE_MS) {
+      float reach = isFoe ? 0.3f : (WildBattle::since(now, b.lastSpecial) < 450 ? 0.55f : 0.35f);
+      float k = sinf(at / (float)WildBattle::LUNGE_MS * PI) * reach;
+      dx += (tx - x) * k;
+      dy += (ty - y) * k;
+    }
+  }
+  if (isFoe && b.warning) dx += 4 * fminf(1, WildBattle::since(now, b.warnAt) / 300.0f);  // se prepara
+  if (!isFoe) {
+    int32_t d = WildBattle::since(now, b.dodgeAt);
+    if (d >= 0 && d < 450) dx += b.dodgeDir * sinf(d / 450.0f * PI) * 30;
+  }
+  int32_t hurt = WildBattle::since(now, isFoe ? b.foeHurtAt : b.myHurtAt);
+  bool blink = false;
+  if (hurt >= 0 && hurt < (isFoe ? 300 : 350)) {
+    act = PMD_HURT; t0 = isFoe ? b.foeHurtAt : b.myHurtAt; loop = false;
+    dx += (hurt / 33) % 2 ? -2 : 2;
+    blink = isFoe && (hurt / 50) % 2;
+  }
+  // se debilita: cae y se desvanece
+  if ((isFoe && b.phase == BP_WON) || (!isFoe && b.phase == BP_LOST)) {
+    int32_t f = WildBattle::since(now, b.endAt);
+    if (f >= 0) {
+      if (f >= 700) return;
+      act = PMD_HURT; t0 = b.endAt; loop = false;
+      dy += f / 700.0f * 24;
+      blink = f > 350 && (now / 60) % 2;
+    }
+  }
+  if (blink) return;
+  if (!m.has(act)) { act = PMD_IDLE; t0 = b.introAt; loop = true; }
+  gfx->fillEllipse(x, y, isFoe ? 80 : 96, isFoe ? 16 : 20, lerp565(BIOME_SOIL[DEX_TBL[pet.speciesId].biome % 6], RGB565_BLACK, 5, 16));
+  drawPmdActM(m, act, x + (int)dx, y + (int)dy, now - t0, loop, false, isFoe ? 3 : 4);
+}
+
+// el efecto de un movimiento, en el color de su tipo: un proyectil si es especial,
+// y una explosion de particulas al llegar
+static void drawStrike(const BattleStrike &s, uint32_t now, int foeH, int meH) {
+  int32_t t = WildBattle::since(now, s.at);
+  if (t < 0 || t >= (int32_t)s.lengthMs()) return;
+  int fx = BTL_FOE_X, fy = BTL_FOE_Y - foeH / 2, mx = BTL_ME_X + 8, my = BTL_ME_Y - meH * 55 / 100;
+  int x0 = s.byMe ? mx : fx, y0 = s.byMe ? my : fy, x1 = s.byMe ? fx : mx, y1 = s.byMe ? fy : my;
+  uint16_t col = battleTypeColour(s.move.type), light = lerp565(col, UI_WHITE, 9, 16);
+  int32_t impact = s.impactMs();
+  float k = s.strong ? 1.5f : 1;
+  if (s.move.special && t < impact) {
+    float u = t / (float)impact;
+    for (int i = 2; i >= 0; i--) {  // estela
+      float v = u - i * 0.12f;
+      if (v < 0) continue;
+      int px = x0 + (int)((x1 - x0) * v), py = y0 + (int)((y1 - y0) * v) - (int)(sinf(v * PI) * 20);
+      int r = (int)((7 - i * 2) * k);
+      gfx->fillCircle(px, py, r, i ? col : light);
+      if (!i) gfx->drawCircle(px, py, r, col);
+    }
+    return;
+  }
+  if (t < impact) return;
+  float b = (t - impact) / (float)(s.lengthMs() - impact);
+  int ring = (int)((10 + 46 * b) * k);
+  gfx->drawCircle(x1, y1, ring, col);
+  gfx->drawCircle(x1, y1, ring - 1, light);
+  for (int i = 0; i < 8; i++) {
+    float a = i * (PI / 4) + (s.seed % 628) / 100.0f;
+    float d = (8 + 44 * b) * k;
+    int size = (int)((7 * (1 - b) + 2) * k);
+    gfx->fillRect(x1 + (int)(cosf(a) * d) - size / 2, y1 + (int)(sinf(a) * d) - size / 2, size, size, i % 2 ? light : col);
+  }
+}
+
+static const char *battleName(const Fighter &f, bool mine) {
+  if (mine && pet.nick[0]) return pet.nick;
+  return dexName(f.dex);
+}
+
+void renderBattle() {
+  uint32_t now = millis();
+  int h = sceneHour();
+  bool night = h < 6 || h >= 20;
+  drawScene(DEX_TBL[pet.speciesId].biome, now, night);
+
+  if (battleNotice != STR_COUNT) {  // no se puede: sin sprites o muy cansado
+    battlePanel(T(battleNotice), 200, UI_WHITE, UI_INK, 420);
+    if (battleNotice == S_NO_SPRITES) battlePanel(T(S_LOAD_SPRITES), 240, UI_WHITE, UI_INK, 420);
+    flushUI();
+    return;
+  }
+  if (battleStage == BTL_SEARCH) {
+    battlePanel(T(S_BTL_SEARCH), 216, UI_WHITE, UI_INK, 420);
+    flushUI();
+    if (battleSearchDrawn) battleLoadFoe();  // ya se ve el cartel: ahora la carga lenta
+    battleSearchDrawn = true;
+    return;
+  }
+
+  const WildBattle &b = battle;
+  int foeH = pmdHeight(foePmd, 3), meH = pmdHeight(pmd, 4);
+  drawFighter(foePmd, true, now);
+  // el "!" del salvaje, en el color del tipo de lo que viene
+  if (b.warning && (WildBattle::since(now, b.warnAt) / 125) % 2 == 0) {
+    int wx = BTL_FOE_X + 24, wy = BTL_FOE_Y - foeH - 18;
+    if (wy < 40) wy = 40;
+    gfx->fillCircle(wx, wy, 17, battleTypeColour(b.foeNext.type));
+    gfx->drawCircle(wx, wy, 17, UI_INK);
+    shadowText("!", wx - 5, wy - 11, 3, C565(0xf7, 0xd8, 0x4a));
+  }
+  drawFighter(pmd, false, now);
+  for (const BattleStrike &s : b.strikes)
+    if (s.used) drawStrike(s, now, foeH, meH);
+
+  // numeros de dano y avisos ("super eficaz")
+  for (const BattlePopup &p : b.popups) {
+    if (!p.used) continue;
+    int32_t age = WildBattle::since(now, p.at);
+    if (age < 0 || age >= 800) continue;
+    int px = (p.onFoe ? BTL_FOE_X : BTL_ME_X) + p.dx, py = (p.onFoe ? BTL_FOE_Y - foeH : BTL_ME_Y - meH) - 10 - age * 28 / 1000;
+    if (py < 30) py = 30;
+    char txt[64];
+    uint16_t col;
+    uint8_t size = 2;
+    switch (p.note) {
+      case BN_CRIT: strlcpy(txt, T(S_BTL_CRIT), sizeof(txt)); col = C565(0xff, 0xb0, 0x60); break;
+      case BN_SUPER: strlcpy(txt, T(S_BTL_SUPER), sizeof(txt)); col = C565(0xf7, 0xd8, 0x4a); break;
+      case BN_NOT_VERY: strlcpy(txt, T(S_BTL_NOT_VERY), sizeof(txt)); col = C565(0xc8, 0xcc, 0xd8); break;
+      case BN_BARELY: strlcpy(txt, T(S_BTL_BARELY), sizeof(txt)); col = C565(0xc8, 0xcc, 0xd8); break;
+      case BN_DODGED: strlcpy(txt, T(S_BTL_DODGED), sizeof(txt)); col = C565(0x9f, 0xe0, 0xff); break;
+      default:
+        snprintf(txt, sizeof(txt), "-%u", p.value);
+        col = p.onFoe ? (p.big ? C565(0xf7, 0xd8, 0x4a) : UI_WHITE) : C565(0xff, 0x8a, 0x80);
+        size = p.big ? 3 : 2;
+    }
+    if (p.note != BN_DAMAGE) {  // los avisos, centrados sobre su Pokemon y dentro de la pantalla
+      if (textW(txt, 2) > 300) size = 1;
+      px -= textW(txt, size) / 2;
+      if (px < 40) px = 40;
+      if (px + textW(txt, size) > LCD_WIDTH - 40) px = LCD_WIDTH - 40 - textW(txt, size);
+    }
+    shadowText(txt, px, py, size, col);
+  }
+
+  if (b.phase == BP_INTRO) {
+    char msg[96];
+    char foeName[32];
+    snprintf(foeName, sizeof(foeName), "%s%s", b.foe.shiny ? "*" : "", battleName(b.foe, false));
+    snprintf(msg, sizeof(msg), T(S_BTL_APPEARED_FMT), foeName);
+    battlePanel(msg, 322, UI_WHITE, UI_INK, 400);
+    battleButton(CX - 130, 372, T(S_BTL_FIGHT), UI_BAR_BAD);
+    battleButton(CX + 10, 372, T(S_BTL_RUN), 0x4C98);
+    flushUI();
+    return;
+  }
+
+  // marcadores
+  char foeName[32];
+  snprintf(foeName, sizeof(foeName), "%s%s", b.foe.shiny ? "*" : "", battleName(b.foe, false));
+  battleStatBox(CX - 150, 62, 170, foeName, b.foe.level, b.foeHP, b.foe.maxHP, false);
+  battleStatBox(CX + 18, 298, 180, battleName(b.me, true), b.me.level, b.myHP, b.me.maxHP, true);
+
+  // el movimiento fuerte: un punto por toque; lleno, se toca
+  bool full = b.chargeFull();
+  uint16_t sc = battleTypeColour(b.me.strong.type);
+  int r = BTL_CHG_R + (full ? (int)(2 * sinf(now / 125.0f)) : 0);
+  gfx->fillCircle(BTL_CHG_X, BTL_CHG_Y, r, full ? sc : UI_INK);
+  gfx->drawCircle(BTL_CHG_X, BTL_CHG_Y, r, UI_WHITE);
+  for (int i = 0; i < WildBattle::TAPS_PER_CHARGE; i++) {
+    float a = -PI / 2 + i * (2 * PI / WildBattle::TAPS_PER_CHARGE);
+    gfx->fillCircle(BTL_CHG_X + (int)(cosf(a) * (r - 7)), BTL_CHG_Y + (int)(sinf(a) * (r - 7)), 3,
+                    i < b.charge ? (full ? UI_WHITE : sc) : 0x632C);
+  }
+  char ty[4] = { 0 };
+  strncpy(ty, battleTypeName(b.me.strong.type), 3);
+  for (char &c : ty) c = toupper(c);
+  shadowText(ty, BTL_CHG_X - textW(ty, 1) / 2, BTL_CHG_Y - 3, 1, full ? UI_WHITE : sc);
+  shadowText(b.me.strong.name, BTL_CHG_X - 26, BTL_CHG_Y + r + 6, 1, full ? UI_WHITE : C565(0xc8, 0xcc, 0xd8));
+
+  if (b.phase == BP_FIGHT) {  // huir
+    gfx->fillRoundRect(CX - 46, 16, 92, 30, 9, UI_BG_DAY);
+    gfx->drawRoundRect(CX - 46, 16, 92, 30, 9, UI_INK);
+    gfx->setTextColor(UI_INK);
+    setSize(2);
+    setCur(centerX(T(S_BTL_RUN), 2), 24);
+    printT(T(S_BTL_RUN));
+  }
+
+  // "<quien> uso <movimiento>!"; y al principio, como se juega
+  if (b.bannerShown) {
+    char msg[96];
+    const char *who = b.bannerByFoe ? battleName(b.foe, false) : battleName(b.me, true);
+    snprintf(msg, sizeof(msg), T(S_BTL_USED_FMT), who, b.bannerMove.name);
+    battlePanel(msg, 262, UI_WHITE, UI_INK, 420);
+  } else if (b.phase == BP_FIGHT && WildBattle::since(now, b.fightSince) < 3000) {
+    battlePanel(T(S_BTL_HINT), 262, UI_INK, UI_BG_DAY, 420);
+  }
+
+  // destellos en el borde: rojo al recibir, del tipo con el movimiento fuerte
+  int32_t hurt = WildBattle::since(now, b.myHurtAt);
+  int32_t flash = WildBattle::since(now, b.lastSpecial) - (int32_t)WildBattle::LUNGE_MS / 2;
+  uint16_t ring = 0;
+  if (hurt >= 0 && hurt < 350) ring = UI_BAR_BAD;
+  else if (flash >= 0 && flash < 200) ring = sc;
+  if (ring)
+    for (int i = 0; i < 6; i++) gfx->drawCircle(CX, CY, 231 - i, ring);
+
+  // resultado
+  if (b.over() && WildBattle::since(now, b.endAt) > 1100) {
+    gfx->fillRoundRect(CX - 170, 150, 340, 136, 16, UI_WHITE);
+    gfx->drawRoundRect(CX - 170, 150, 340, 136, 16, UI_INK);
+    char title[96];
+    if (b.phase == BP_WON) snprintf(title, sizeof(title), T(S_BTL_WON_FMT), battleName(b.foe, false));
+    else snprintf(title, sizeof(title), T(S_BTL_LOST_FMT), battleName(b.me, true));
+    uint8_t ts = textW(title, 2) <= 316 ? 2 : 1;
+    gfx->setTextColor(UI_INK);
+    setSize(ts);
+    setCur(centerX(title, ts), 176);
+    printT(title);
+    char gain[24];
+    const char *note = gain;
+    if (battleGain) snprintf(gain, sizeof(gain), T(S_STR_GAIN_FMT), battleGain);
+    else note = battleMaxed ? T(S_BTL_MAXED) : T(S_BTL_NO_GAIN);
+    uint8_t gs = textW(note, 2) <= 316 ? 2 : 1;
+    gfx->setTextColor(battleGain ? UI_BAR_BAD : 0x8410);
+    setSize(gs);
+    setCur(centerX(note, gs), 222);
+    printT(note);
+    battleButton(CX - 130, 302, T(S_BTL_DONE), 0x4C98);
+    if (battleCanGoAgain()) battleButton(CX + 10, 302, T(S_BTL_AGAIN), UI_BAR_BAD);
+  }
+  flushUI();
+}
+
 // ---------- ficha del bicho (deslizar vertical) ----------
 
 // x donde arrancan las barras de la ficha. Estaba fijo en 150, que daba de sobra
@@ -2621,6 +3107,12 @@ void renderCardStats() {
   setSize(2);
   setCur(centerX(T(S_TRAIN_STR), 2), 311);
   printT(T(S_TRAIN_STR));
+
+  // boton: combate salvaje (tambien entrena la fuerza)
+  gfx->fillRoundRect(96 + UI_DX, 348, 274, 40, 12, 0x4C98);
+  gfx->setTextColor(UI_BG_DAY);
+  setCur(centerX(T(S_BTL_BTN), 2), 359);
+  printT(T(S_BTL_BTN));
 }
 
 // pagina 2: medallas con etiqueta descriptiva
