@@ -23,8 +23,17 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_tamapoke-trade._tcp</string>
+		<string>_tamapoke-trade._udp</string>
+	</array>
+	<key>NSHealthShareUsageDescription</key>
+	<string>TamaPoke reads your step count so your walks can raise your Pokémon. It never writes to Health.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>TamaPoke syncs Pokémon with TamaPoke Link on your Mac.</string>
+	<string>TamaPoke syncs Pokémon with TamaPoke Link on your Mac and finds friends nearby to trade with.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>TPLinkHost</key>
 	<string>$(TAMAPOKE_LINK_HOST)</string>
 	<key>TPLinkIP</key>

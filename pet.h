@@ -14,6 +14,7 @@
 // Minutos de juego por nivel. Con 60, CHARMANDER evoluciona a las ~16 h
 // de juego con cuidado perfecto. Baja a 1 para ver evoluciones al momento.
 #define MINUTES_PER_LEVEL 60
+#define WALK_MIN_PER_K 10   // app del reloj: minutos de edad por 1.000 pasos
 #define EAT_ANIM_MS 2500UL
 #define HEART_MS 1500UL
 #define EVOLVE_ANIM_MS 5200UL              // animacion de evolucion (mas larga = mas epica)
@@ -103,6 +104,12 @@ public:
   }
   void playResult(uint16_t fullScore);  // recompensa del minijuego (entrena VEL)
   uint8_t trainStrength(uint16_t hits);  // saco de entrenamiento (entrena FUE)
+  // app del reloj: los pasos del dia (HealthKit). walk() da lo de `thousands` miles
+  // de pasos y devuelve los minutos de edad sumados (0 = no se aplico: huevo o
+  // ceremonia, y la app los guarda para luego); walkBerry() es una baya que
+  // encontro por el camino (se la come aunque duerma).
+  uint16_t walk(uint8_t thousands);
+  void walkBerry(uint8_t color);
 
   // stats de combate: base real de gen 1 x genes + nivel + entrenamiento
   uint16_t atkStat() const;
@@ -115,6 +122,9 @@ public:
   void eggTap();  // tocar el huevo: 3 toques y eclosiona
   void newEgg();   // empezar de cero con un inicial aleatorio
   void adoptVisitor(int16_t dex, uint16_t lvl, bool shy, const char *name);  // watch app: from a game save
+  // app del iPhone: llega por intercambio (ya cargada de su espacio de NVS). Entra
+  // en la Pokedex del jugador y su reloj empieza ahora; false si es un huevo.
+  bool arriveByTrade(uint32_t nowEpoch);
   void release();  // soltar (pulsacion larga + confirmar)
   void syncClock(uint32_t nowEpoch);  // aplica el tiempo transcurrido apagado
   void setClock(uint32_t nowEpoch);   // fija la hora sin aplicar progresion

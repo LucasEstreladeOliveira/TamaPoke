@@ -8,6 +8,7 @@ import SwiftUI
 struct HomeView: View {
     @EnvironmentObject var game: GameStore
     @ObservedObject private var wardrobe = Wardrobe.shared
+    @ObservedObject private var walk = Walk.shared
     @State private var dialog: Dialog?
     @State private var page: Int?
 
@@ -125,6 +126,12 @@ struct HomeView: View {
             Caption("🔥 \(s.milestone)-day streak!")
         } else if s.showMedal {
             Caption("🏅 New medal!")
+        } else if let g = walk.lastGift {
+            Caption("👟 Your steps: +\(g.xp) XP" + (g.berries > 0 ? ", found \(g.berries) 🫐" : ""))
+                .task(id: g) {
+                    try? await Task.sleep(for: .seconds(5))
+                    walk.dismissGift()
+                }
         } else if s.isEgg {
             Caption(s.eggCracks == 0 ? "Tap the egg" : "It's moving!")
         }

@@ -983,3 +983,94 @@ TEST(save, el_autoguardado_se_marca_y_se_vuelca) {
   p.flushSave();
   CHECK(!p.savePending());
 }
+
+// ---- paseo (app del reloj: pasos de HealthKit) ----
+
+TEST(walk, mil_pasos_dan_experiencia_alegria_y_vinculo) {
+  Pet p;
+  makePet(p, 4);
+  p.joy = 50;
+  uint32_t age = p.ageMinutes;
+  uint8_t bond = p.bond;
+  CHECK_EQ(p.walk(3), (uint16_t)30);
+  CHECK_EQ(p.ageMinutes, age + 30);
+  CHECK_EQ(p.joy, (uint8_t)59);
+  CHECK_EQ(p.bond, (uint8_t)(bond + 3));
+}
+
+TEST(walk, seis_mil_pasos_son_un_nivel) {
+  Pet p;
+  makePet(p, 4);
+  uint16_t lv = p.level();
+  p.walk(6);
+  CHECK_EQ(p.level(), (uint16_t)(lv + 1));
+}
+
+TEST(walk, huevo_o_ceremonia_no_gastan_los_pasos) {
+  Pet p;
+  mockNvsReset();
+  mockSetMillis(0);
+  p.begin();
+  CHECK(p.isEgg());
+  CHECK_EQ(p.walk(5), (uint16_t)0);
+  CHECK_EQ(p.ageMinutes, (uint32_t)0);
+  makePet(p, 4);
+  CHECK_EQ(p.walk(0), (uint16_t)0);
+  p.startRunaway();
+  CHECK_EQ(p.walk(5), (uint16_t)0);
+}
+
+TEST(walk, dormido_tambien_cuenta) {
+  Pet p;
+  makePet(p, 4);
+  p.toggleLight();
+  CHECK(p.sleeping);
+  CHECK_EQ(p.walk(2), (uint16_t)20);
+}
+
+TEST(walk, la_baya_del_camino_alimenta_y_descubre_la_favorita) {
+  Pet p;
+  makePet(p, 4);
+  p.fullness = 10;
+  uint8_t fav = p.speciesId % TP_BERRY_KINDS;
+  uint8_t other = (fav + 1) % TP_BERRY_KINDS;
+  p.walkBerry(other);
+  CHECK_EQ(p.fullness, (uint8_t)25);
+  CHECK(!p.berryKnown);
+  p.toggleLight();  // dormido: se la come igual
+  p.walkBerry(fav);
+  CHECK_EQ(p.fullness, (uint8_t)45);
+  CHECK(p.berryKnown);
+}
+
+TEST(walk, el_vinculo_del_paseo_respeta_el_tope_diario) {
+  Pet p;
+  makePet(p, 4);
+  uint8_t bond = p.bond;
+  p.walk(20);
+  p.walk(20);
+  CHECK_RANGE(p.bond - bond, 1, 21);
+}
+
+// ---- intercambio (app del iPhone) ----
+
+TEST(trade, llega_entra_en_la_pokedex_y_empieza_su_reloj) {
+  Pet p;
+  makePet(p, 25);
+  p.speciesId = 133;  // como si sus claves vinieran de otro movil
+  p.shiny = true;
+  CHECK(!p.isRegistered(133));
+  CHECK(p.arriveByTrade(1700000000));
+  CHECK(p.isRegistered(133));
+  CHECK(p.isShinyRegistered(133));
+  CHECK_EQ(p.lastSeenEpoch, (uint32_t)1700000000);
+}
+
+TEST(trade, un_huevo_no_se_intercambia) {
+  Pet p;
+  mockNvsReset();
+  mockSetMillis(0);
+  p.begin();
+  CHECK(p.isEgg());
+  CHECK(!p.arriveByTrade(1700000000));
+}

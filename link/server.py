@@ -360,8 +360,15 @@ def deposited(done, where=''):
     """Bookkeeping once Pokémon from the watch are written to a save."""
     for item, (b, s) in done:
         STATE.d['inbox'] = [i for i in STATE.d['inbox'] if i['id'] != item['id']]
-        STATE.d['deposited'] = ([item['id']] + STATE.d['deposited'])[:300]
+        STATE.d['deposited'] = (taken_ids(item) + STATE.d['deposited'])[:300]
         STATE.note(f'{item["preview"]["nick"] or item["preview"]["speciesName"]} is in box {b + 1}{where}')
+
+
+def taken_ids(item):
+    """What marks an inbox item as handled: its id, and the watch pet's own id
+    (uid), so the same pet sent again from the other device isn't taken twice."""
+    uid = item['pkg'].get('uid')
+    return [item['id']] + ([f'uid:{uid}'] if uid else [])
 
 
 # ---- Pokémon coming back from the watch ------------------------------------
@@ -1180,7 +1187,8 @@ class Handler(BaseHTTPRequestHandler):
             if not (self._local() and self._host_ok() and self.headers.get('X-TamaPoke') == '1'):
                 return self._send(403, {'error': 'forbidden'})
             routes = {'/api/send-to-watch': self.send_to_watch, '/api/outbox/cancel': self.outbox_cancel,
-                      '/api/inbox/deposit': self.inbox_deposit, '/api/watch-recall': self.recall,
+                      '/api/inbox/deposit': self.inbox_deposit, '/api/inbox/discard': self.inbox_discard,
+                      '/api/watch-recall': self.recall,
                       '/api/recall/cancel': self.recall_cancel, '/api/settings': self.settings}
         fn = routes.get(path)
         if not fn:
@@ -1241,6 +1249,21 @@ class Handler(BaseHTTPRequestHandler):
         deposited(done)
         STATE.save()
         return {'ok': True, 'count': len(done)}
+
+    def inbox_discard(self, body):
+        """Remove Pokémon from the inbox without putting them in the save (a copy
+        sent twice). The watch can't send them again."""
+        ids = set(body.get('ids') or ([body['id']] if body.get('id') else [])) - ds_reserved()
+        gone = [i for i in STATE.d['inbox'] if i['id'] in ids]
+        if not gone:
+            raise ApiError('nothing to remove')
+        for item in gone:
+            STATE.d['inbox'] = [i for i in STATE.d['inbox'] if i['id'] != item['id']]
+            STATE.d['deposited'] = (taken_ids(item) + STATE.d['deposited'])[:300]
+            STATE.note(f'{item["preview"]["nick"] or item["preview"]["speciesName"]} (Lv {item["preview"]["level"]}) '
+                       'was removed from the inbox')
+        STATE.save()
+        return {'ok': True, 'count': len(gone)}
 
     def recall(self, body):
         slot = int(body.get('slot', -1))
@@ -1308,6 +1331,9 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError('missing id')
         if pid in STATE.d['deposited'] or any(i['id'] == pid for i in STATE.d['inbox']):
             return {'ok': True}  # a retry: already here
+        uid = body.get('uid')
+        if uid and (f'uid:{uid}' in STATE.d['deposited'] or any(i['pkg'].get('uid') == uid for i in STATE.d['inbox'])):
+            return {'ok': True}  # the same pet, from the watch and the iPhone: once is enough
         if not body.get('species'):
             raise ApiError('missing species')
         if body.get('raw'):

@@ -21,6 +21,9 @@ struct TamaPokePhoneApp: App {
                     #if DEBUG
                     // screenshots in the simulator, which has no watch
                     if ProcessInfo.processInfo.arguments.contains("-standalone") { pair.startWithoutWatch() }
+                    if ProcessInfo.processInfo.arguments.contains("-live") {   // the Lock Screen activity, in the simulator
+                        Task { try? await Task.sleep(for: .seconds(3)); PetActivityController.shared.setEnabled(true) }
+                    }
                     #endif
                     pair.start()
                     if pair.seeded { game.start() }

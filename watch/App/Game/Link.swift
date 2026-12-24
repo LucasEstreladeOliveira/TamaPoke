@@ -133,5 +133,6 @@ enum LinkClient {
         let id: String, slot: Int, species: Int, level: Int, shiny: Bool, nick: String
         let genes: [Int], bond: Int
         let raw: String?
+        var uid: String? = nil   // the pet's id (PetIdentity): the Mac takes each pet once
     }
 }

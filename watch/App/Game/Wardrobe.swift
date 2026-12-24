@@ -102,6 +102,11 @@ final class Wardrobe: ObservableObject {
 
     func set(_ items: [PlacedAccessory], for s: PetState, visitorID: String?) {
         guard let k = Self.key(for: s, visitorID: visitorID) else { return }
+        set(items, forKey: k)
+    }
+
+    /// By its key (a traded Pokémon arrives with its outfit before it's on screen).
+    func set(_ items: [PlacedAccessory], forKey k: String) {
         outfits[k] = items.isEmpty ? nil : items
         UserDefaults.standard.set(try? JSONEncoder().encode(outfits), forKey: Self.storageKey)
         PairSync.shared.localChange()

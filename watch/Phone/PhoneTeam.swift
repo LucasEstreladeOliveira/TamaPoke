@@ -6,6 +6,12 @@ struct PhoneTeam: View {
     @EnvironmentObject var game: GameStore
     @EnvironmentObject var sprites: SpriteLibrary
     @EnvironmentObject var pair: PairSync
+    @ObservedObject private var live = PetActivityController.shared
+    #if DEBUG
+    @State private var openTrade = ProcessInfo.processInfo.arguments.contains("-autotrade")  // simulator test
+    #else
+    @State private var openTrade = false
+    #endif
 
     var body: some View {
         ScrollView {
@@ -46,6 +52,33 @@ struct PhoneTeam: View {
                 }
 
                 VStack(spacing: 8) {
+                    BWBand(title: "Lock Screen", icon: "lock.fill", tint: BW.blue)
+                    Button { live.setEnabled(!live.enabled) } label: {
+                        HStack(spacing: 10) {
+                            BWIcon(systemName: "iphone.gen3", tint: BW.blue, size: 30)
+                            Text("Show \(game.displayName) on the Lock Screen").font(.bw(16)).lineLimit(1).minimumScaleFactor(0.7)
+                            Spacer()
+                            Image(systemName: live.enabled ? "checkmark.circle.fill" : "circle")
+                                .font(.system(size: 22, weight: .bold))
+                                .foregroundStyle(live.enabled ? BW.green : BW.faint)
+                        }
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 50)
+                    }
+                    .buttonStyle(BWButtonStyle())
+                    BWMessage(text: lockText)
+                }
+
+                VStack(spacing: 8) {
+                    BWBand(title: "Trade", icon: "arrow.left.arrow.right", tint: BW.green)
+                    NavigationLink { TradeView() } label: {
+                        menuRow("Trade with a friend nearby", icon: "arrow.left.arrow.right", tint: BW.green)
+                    }
+                    .buttonStyle(BWButtonStyle())
+                    BWMessage(text: "Swap Pokémon face to face with another iPhone: no Mac needed.")
+                }
+
+                VStack(spacing: 8) {
                     BWBand(title: "TamaPoke Link", icon: "desktopcomputer", tint: Color(hex: 0x7A7F90))
                     Button {
                         Task { await game.syncWithPC() }
@@ -82,6 +115,7 @@ struct PhoneTeam: View {
         }
         .background(BWBackground())
         .bwTitle("Team")
+        .navigationDestination(isPresented: $openTrade) { TradeView() }
     }
 
     private var linkText: String {
@@ -90,6 +124,16 @@ struct PhoneTeam: View {
         var t = "Trade with your game save through TamaPoke Link on your Mac."
         if !game.caught.isEmpty { t += " \(game.caught.count) caught Pokémon waiting to go to the PC." }
         return t
+    }
+
+    private var lockText: String {
+        if live.enabled && !live.allowed {
+            return "Live Activities are off for TamaPoke: turn them on in Settings → TamaPoke."
+        }
+        if live.enabled {
+            return "Its needs and what it will need next, on the Lock Screen, the Dynamic Island and your watch's Smart Stack. iOS ends it after 8 hours: open TamaPoke to bring it back."
+        }
+        return "See its needs without opening the app: on the Lock Screen, the Dynamic Island and your watch's Smart Stack."
     }
 
     private var watchDetail: String {

@@ -23,6 +23,8 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSHealthShareUsageDescription</key>
+	<string>TamaPoke reads your step count so your walks can raise your Pokémon. It never writes to Health.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>TamaPoke syncs Pokémon with TamaPoke Link on your Mac.</string>
 	<key>TPAppGroup</key>

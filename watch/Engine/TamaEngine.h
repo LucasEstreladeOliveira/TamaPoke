@@ -63,6 +63,10 @@ int tp_add_slot(uint32_t unixTime);  // new egg in a new slot (made active); -1 
 void tp_get_slot_state(int slot, TPState *out);
 // a Pokemon from a game save joins the team at its own level (made active); -1 if full
 int tp_add_visitor(int16_t dex, uint16_t level, bool shiny, const char *nick, uint32_t unixTime);
+// a pet traded from another player: the app has written its keys into the next
+// slot's namespace, without the player's things (Pokédex, streak, records). It
+// joins the team (made active) and the Pokédex; -1 if full or it isn't a Pokémon.
+int tp_add_traded(uint32_t unixTime);
 // a pet leaves the team (sent to the PC); the ones after it move up. The last
 // one left is replaced by a new egg instead.
 void tp_remove_slot(int slot, uint32_t unixTime);
@@ -90,6 +94,11 @@ void tp_caress(void);
 // The park: a teammate won what you tossed. berry >= 0: it eats that berry;
 // -1: a toy, played with (like a caress: joy, bond). Any slot, not just the active one.
 void tp_park_treat(int32_t slot, int8_t berry);
+// A walk (the day's steps from HealthKit): what `thousands` thousand steps give
+// the active pet; returns the minutes of age added (0 = not given: an egg or a
+// ceremony, keep the steps for later). A berry it found on the way: it eats it.
+uint16_t tp_walk(uint8_t thousands);
+void tp_walk_berry(uint8_t color);
 void tp_egg_tap(void);
 void tp_choose_starter(int16_t dex);
 void tp_rename(const char *utf8);

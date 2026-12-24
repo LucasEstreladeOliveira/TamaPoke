@@ -270,6 +270,26 @@ int tp_add_visitor(int16_t dex, uint16_t level, bool shiny, const char *nick, ui
   return i;
 }
 
+int tp_add_traded(uint32_t unixTime) {
+  if (gSlots >= TP_MAX_SLOTS) return -1;
+  int i = gSlots;
+  beginSlot(i);
+  if (!withPet(i, [&](Pet &p) { return p.arriveByTrade(unixTime); })) {
+    char ns[16];
+    slotNamespace(i, ns, sizeof ns);
+    Preferences pr;
+    pr.begin(ns, false);
+    pr.clear();
+    gPets[i] = Pet();
+    return -1;
+  }
+  gSlots = i + 1;
+  gTeamPrefs.putUChar("slots", (uint8_t)gSlots);
+  gActiveSlot = -1;  // force the write
+  tp_set_active_slot(i);
+  return i;
+}
+
 void tp_remove_slot(int slot, uint32_t unixTime) {
   if (slot < 0 || slot >= gSlots) return;
   char ns[16];
@@ -407,6 +427,14 @@ void tp_park_treat(int32_t slot, int8_t berry) {
     if (berry >= 0) p.feedBerry((uint8_t)berry);
     else p.caress();
   });
+}
+uint16_t tp_walk(uint8_t thousands) {
+  int i = gActiveSlot;
+  if (i < 0 || i >= gSlots) return 0;
+  return withPet(i, [&](Pet &p) { return p.walk(thousands); });
+}
+void tp_walk_berry(uint8_t color) {
+  if (color < TP_BERRY_KINDS) ACTIVE(p.walkBerry(color));
 }
 void tp_egg_tap(void) { ACTIVE(p.eggTap()); }
 void tp_choose_starter(int16_t dex) {
