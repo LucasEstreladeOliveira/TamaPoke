@@ -70,6 +70,17 @@ While **awake**, per minute:
 - 🍬 **Candy:** +10 FOOD, +12 JOY, but **+12 weight** (fattening).
 - ⚽ **Play / minigame:** +JOY, −ENE; the minigame trains **SPEED** and burns weight.
 - 🥊 **Training bag:** trains **STRENGTH** (~4 hits = 1 pt, cap +18/session), tires it.
+- ⚔️ **Wild battle** (card → battle page → **WILD BATTLE**; needs ENE ≥ 10 and the
+  sprites on the SD): a wild Pokémon of your habitat appears at about your level
+  (−2 to +3; legendaries 3 %, shinies 1/64). **Tap** to attack with your quick move,
+  which fills a gauge (9 taps) for your **strong move** (tap the round button);
+  **swipe** to dodge when the wild one flashes its **"!"** (its colour is the
+  type of the move coming). Moves are your species' own: the **last 4 damaging
+  moves learned by its level**, with the **type chart** (no effect = ×¼, ×4 = ×2
+  here), **+25 % for its own type** and **1/16 critical hits** (×1.5). Damage uses
+  your ATK/DEF/SPD; a faster Pokémon gets attacked less often. Every tap counts
+  as a bag hit, a strong move as 4, and **winning adds 16**: the same STRENGTH
+  training as the bag (and as the Apple Watch's battles, whose numbers it matches).
 - 🫧 **Bath:** clears poops, HYG → 100.
 - 👆 **Pet it:** +5 JOY + bond.
 - 🌙 **Sleep:** rest — ENE **+6/min**, needs drain ~**4× slower** with floors
@@ -124,7 +135,8 @@ After any ending, a **new egg** appears.
 
 ### Battle stats
 ATK / DEF / SPD = real **Gen-1 base** × genes + level + training (STRENGTH ← bag,
-SPEED ← minigame, DEFENSE ← 12 h of unbroken good care). *(Battles: on the roadmap.)*
+SPEED ← minigame, DEFENSE ← 12 h of unbroken good care). They decide the **wild
+battles** (see Actions).
 
 ## Hardware
 
@@ -471,19 +483,18 @@ What the firmware does to save power (the policy is in `power.h`, covered by `te
 `SHINY` · `NICK <x>` · `BYE` / `RUN` (farewell / runaway) · `ABANDON` (force the
 runaway-ready state) · `WIPE` (factory reset → new game) · `BEEP` (audio test) ·
 `REG` (Pokédex) · `EGGS` (simulate 20 eggs) · `GAL` (gallery) · `CAREDAY` ·
-`TIME <epoch>` / `RTCSET <epoch>` · `TZ <posix>` / `TZ?` / `TZCLR` (timezone) · `WIFISSID` / `WIFIPASS` / `WIFISYNC` / `WIFI?` / `WIFICLR` (NTP) · `BTPAIR` / `BTSYNC` / `BT?` / `BTCLR` / `BTHEAP [n]` (phone time over Bluetooth; see [`TIMESYNC.md`](TIMESYNC.md)) · `HEALTH` (uptime + heap for the soak test) ·
+`TIME <epoch>` / `RTCSET <epoch>` · `TZ <posix>` / `TZ?` / `TZCLR` (timezone) · `WIFISSID` / `WIFIPASS` / `WIFISYNC` / `WIFI?` / `WIFICLR` (NTP) · `BTPAIR` / `BTSYNC` / `BT?` / `BTCLR` / `BTHEAP [n]` (phone time over Bluetooth; see [`TIMESYNC.md`](TIMESYNC.md)) · `HEALTH` (uptime + heap + PSRAM for the soak test) · `BATTLE [dex]` (start a wild battle, optionally against that species) ·
 `LS` / `PUT` (SD files).
 
 To test fast: lower `PET_TICK_MS`, `MINUTES_PER_LEVEL` and `FAREWELL_AGE_MIN` in `pet.h`.
 
 ## Roadmap
 
-- **Wild encounters / battle** — designed (see project memory): resolution by
-  ATK/DEF/SPD with PMD Attack/Hurt animations, trainer rank as endgame. Style
-  still to pick (auto / timing / turn-based).
+- **Battles, next:** a trainer rank as the endgame, and catching (the Apple
+  Watch app already throws Ultra Balls).
 - **Soak test** 24–48 h (instrumentation ready: `HEALTH` command/heartbeat).
 
-*(Done: 3D-printed case [published on MakerWorld](https://makerworld.com/es/models/2937822-tamapoke-a-pokemon-pokeball-tamagotchi); repo public with the browser installer + one-click sprite bundle.)*
+*(Done: wild battles — tap to attack, swipe to dodge, ported from the Apple Watch app; 3D-printed case [published on MakerWorld](https://makerworld.com/es/models/2937822-tamapoke-a-pokemon-pokeball-tamagotchi); repo public with the browser installer + one-click sprite bundle.)*
 
 ## Community forks
 

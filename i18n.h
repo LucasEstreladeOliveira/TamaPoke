@@ -61,6 +61,12 @@ enum StrId : uint8_t {
   S_CHOOSE_STARTER,  // titulo de la eleccion del inicial (primera vez)
   S_NO_SPRITES, S_LOAD_SPRITES,  // aviso cuando falta el sprite en la SD
   S_HOLD_EXIT,  // 1.75C strength training: deliberate one-second exit
+  // combate salvaje (battle.h)
+  S_BTL_BTN, S_BTL_SEARCH, S_BTL_APPEARED_FMT, S_BTL_FIGHT, S_BTL_RUN,
+  S_BTL_USED_FMT, S_BTL_HINT,
+  S_BTL_SUPER, S_BTL_NOT_VERY, S_BTL_BARELY, S_BTL_CRIT, S_BTL_DODGED,
+  S_BTL_WON_FMT, S_BTL_LOST_FMT, S_BTL_MAXED, S_BTL_NO_GAIN,
+  S_BTL_DONE, S_BTL_AGAIN, S_BTL_TIRED,
   STR_COUNT
 };
 

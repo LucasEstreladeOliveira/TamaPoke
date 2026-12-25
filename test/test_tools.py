@@ -157,6 +157,11 @@ class TestGeneratedFiles(unittest.TestCase):
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
+    def test_battle_moves_h_coincide_con_su_generador(self):
+        r = subprocess.run([sys.executable, os.path.join(TOOLS, 'gen_battle_moves.py'), '--check'],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
     def test_los_ficheros_generados_avisan_de_que_lo_son(self):
         for name in ('dex.h', 'species.h'):
             with open(os.path.join(ROOT, name)) as fh:
@@ -209,6 +214,10 @@ class TestBuffersDeTexto(unittest.TestCase):
         'S_INFO_FMT': ('baya',),
         'S_FAREWELL_BTN': ('nombre_o_apodo',),
         'S_RUNAWAY_BTN': ('nombre_o_apodo',),
+        'S_BTL_APPEARED_FMT': ('nombre',),
+        'S_BTL_USED_FMT': ('nombre_o_apodo', 'movimiento'),
+        'S_BTL_WON_FMT': ('nombre',),
+        'S_BTL_LOST_FMT': ('nombre_o_apodo',),
     }
     CIFRAS = {'u': 5, 'd': 5, 'lu': 10}
     ESPEC = re.compile(r'%0?\d*(lu|u|d|s)')
@@ -229,6 +238,9 @@ class TestBuffersDeTexto(unittest.TestCase):
         filas = fmt.extract_table(leer('i18n.cpp'), 'STRINGS', len(cls.LANGS))
         cls.LIT = {sid: [fila[k] for fila in filas] for k, sid in enumerate(ids)}
         cls.ino = leer('TamaPoke.ino').splitlines()
+        # el nombre mas largo de un movimiento: los de battle_moves.h y los de reserva de battle.cpp
+        cls.MOVIMIENTO = max(len(n) for n in re.findall(r'\{ "([^"]+)", (?:\d+|TY_\w+), \d+, ',
+                                                         leer('battle_moves.h') + leer('battle.cpp')))
         cls.APODO = int(re.search(r'char\s+nick\[(\d+)\]', leer('pet.h')).group(1)) - 1
         base = max(len(row[2].encode()) for row in DEX)
         cls.NOMBRE = {}
@@ -269,6 +281,8 @@ class TestBuffersDeTexto(unittest.TestCase):
                 total += self.NOMBRE[lang]
             elif arg == 'nombre_o_apodo':
                 total += max(self.NOMBRE[lang], self.APODO)
+            elif arg == 'movimiento':
+                total += self.MOVIMIENTO
             elif arg == 'baya':
                 total += max(self.bytes_literal(self.LIT[b][li]) for b in
                              ('S_BERRY_UNK', 'S_BERRY_RED', 'S_BERRY_BLUE', 'S_BERRY_GREEN'))

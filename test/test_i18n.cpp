@@ -57,6 +57,10 @@ static const ExpectedFmt EXPECTED[] = {
   { S_MISTAKES_FMT,    "%u" },
   { S_FAREWELL_BTN,    "%s" },
   { S_RUNAWAY_BTN,     "%s" },
+  { S_BTL_APPEARED_FMT, "%s" },
+  { S_BTL_USED_FMT,    "%s,%s" },
+  { S_BTL_WON_FMT,     "%s" },
+  { S_BTL_LOST_FMT,    "%s" },
 };
 static const int NUM_EXPECTED = (int)(sizeof(EXPECTED) / sizeof(EXPECTED[0]));
 

@@ -36,6 +36,12 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Elige tu inicial",
     "Sin sprites", "C\240rgalos en la SD",
     "Mant\202n: salir",
+    // combate salvaje
+    "COMBATE SALVAJE", "Buscando Pok\202mon...", "Un %s salvaje apareci\242!", "LUCHAR", "HUIR",
+    "%s us\242 %s!", "Toca: atacar  Desliza: esquivar",
+    "Es s\243per eficaz!", "No es muy eficaz...", "Apenas le afecta...", "Golpe cr\241tico!", "Esquivado!",
+    "El %s salvaje se debilit\242!", "%s se debilit\242...", "FUERZA al m\240ximo", "Pocos golpes para entrenar",
+    "LISTO", "OTRA VEZ", "Muy cansado para luchar",
   },
   // ---------------- EN ----------------
   {
@@ -66,6 +72,12 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Choose your starter",
     "No sprites", "Load them onto the SD",
     "Hold to exit",
+    // combate salvaje
+    "WILD BATTLE", "Looking for Pok\202mon...", "A wild %s appeared!", "FIGHT", "RUN",
+    "%s used %s!", "Tap: attack  Swipe: dodge",
+    "Super effective!", "Not very effective...", "Barely any effect...", "Critical hit!", "Dodged!",
+    "The wild %s fainted!", "%s fainted...", "STR is maxed out", "Not enough hits to train",
+    "DONE", "AGAIN", "Too tired to battle",
   },
   // ---------------- FR ----------------
   {
@@ -96,6 +108,12 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Choisis ton starter",
     "Pas de sprites", "Charge-les sur la SD",
     "Tenir: sortir",
+    // combate salvaje
+    "COMBAT SAUVAGE", "Recherche de Pok\202mon...", "Un %s sauvage appara\214t!", "ATTAQUE", "FUITE",
+    "%s utilise %s!", "Touche: attaque  Glisse: esquive",
+    "C\'est super efficace!", "Ce n\'est pas tr\212s efficace...", "Presque aucun effet...", "Coup critique!", "Esquiv\202!",
+    "Le %s sauvage est K.O.!", "%s est K.O....", "FORCE au maximum", "Pas assez de coups",
+    "FINI", "ENCORE", "Trop fatigu\202 pour combattre",
   },
   // ---------------- DE ----------------
   // El aleman si lleva dieresis: la fuente 5x7 del firmware es una tabla CP437
@@ -131,6 +149,12 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "W\204hle deinen Starter",
     "Keine Sprites", "Auf die SD laden",
     "Halten: Ende",
+    // combate salvaje
+    "WILDER KAMPF", "Suche Pok\202mon...", "Ein wildes %s erscheint!", "KAMPF", "FLUCHT",
+    "%s setzt %s ein!", "Tipp: Angriff  Wisch: Ausweichen",
+    "Sehr effektiv!", "Nicht sehr effektiv...", "Kaum eine Wirkung...", "Volltreffer!", "Ausgewichen!",
+    "Das wilde %s ist besiegt!", "%s ist besiegt...", "KRAFT ist voll", "Zu wenig Treffer",
+    "FERTIG", "NOCHMAL", "Zu m\201de zum K\204mpfen",
   },
   // ---------------- IT ----------------
   {
@@ -161,6 +185,12 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Scegli l'iniziale",
     "Senza sprite", "Caricali sulla SD",
     "Tieni: esci",
+    // combate salvaje
+    "LOTTA SELVATICA", "Cerco Pok\202mon...", "Appare un %s selvatico!", "LOTTA", "FUGA",
+    "%s usa %s!", "Tocca: attacca  Scorri: schiva",
+    "\220 superefficace!", "Non \212 molto efficace...", "Quasi nessun effetto...", "Brutto colpo!", "Schivato!",
+    "Il %s selvatico \212 esausto!", "%s \212 esausto...", "FORZA al massimo", "Troppo pochi colpi",
+    "FATTO", "ANCORA", "Troppo stanco per lottare",
   },
   // ---------------- PT ----------------
   {
@@ -191,6 +221,12 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Escolhe o inicial",
     "Sem sprites", "Carrega-os no SD",
     "Segure: sair",
+    // combate salvaje
+    "BATALHA SELVAGEM", "Procurando Pok\202mon...", "Um %s selvagem apareceu!", "LUTAR", "FUGIR",
+    "%s usou %s!", "Toque: atacar  Deslize: desviar",
+    "\220 super eficaz!", "Nao \202 muito eficaz...", "Quase sem efeito...", "Golpe cr\241tico!", "Desviou!",
+    "O %s selvagem desmaiou!", "%s desmaiou...", "FOR\200A no m\240ximo", "Poucos golpes para treinar",
+    "PRONTO", "DE NOVO", "Cansado demais para lutar",
   },
   // ---------------- JA ----------------
   {
@@ -244,6 +280,12 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
 
     "スプライトなし", "SDにいれてください",
     "長押しで終了",
+    // combate salvaje
+    "やせいのバトル", "ポケモンをさがしています...", "あっ！ やせいの %sが でてきた！", "たたかう", "にげる",
+    "%sの %s！", "タッチ: こうげき  スワイプ: よける",
+    "こうかは ばつぐんだ！", "こうかは いまひとつ...", "あまり こうかが ない...", "きゅうしょに あたった！", "よけた！",
+    "やせいの %sは たおれた！", "%sは たおれた...", "ちからは マックス", "トレーニングには たりない",
+    "おわる", "もういちど", "つかれて たたかえない",
   },
   // ---------------- KO ----------------
   // Los especificadores van en el MISMO ORDEN que en la fila inglesa aunque
@@ -279,6 +321,12 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "스타터를 선택하세요",
     "스프라이트 없음", "SD 카드에 넣어주세요",
     "길게 눌러 종료",
+    // combate salvaje
+    "야생 배틀", "포켓몬을 찾는 중...", "앗! 야생의 %s 등장!", "싸운다", "도망간다",
+    "%s의 %s!", "탭: 공격  스와이프: 피하기",
+    "효과가 굉장했다!", "효과가 별로인 듯하다...", "효과가 거의 없다...", "급소에 맞았다!", "피했다!",
+    "야생의 %s 쓰러졌다!", "%s 쓰러졌다...", "힘이 최대예요", "훈련하기엔 부족해요",
+    "완료", "다시", "너무 지쳐서 싸울 수 없어요",
   },
   // ---------------- NL ----------------
   {
@@ -309,6 +357,12 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Kies je starter",
     "Geen sprites", "Zet ze op de SD",
     "Houd: stop",
+    // combate salvaje
+    "WILD GEVECHT", "Pok\202mon zoeken...", "Een wilde %s verschijnt!", "VECHT", "VLUCHT",
+    "%s gebruikt %s!", "Tik: aanval  Veeg: ontwijk",
+    "Super effectief!", "Niet erg effectief...", "Nauwelijks effect...", "Voltreffer!", "Ontweken!",
+    "De wilde %s is verslagen!", "%s is verslagen...", "KRACHT is maximaal", "Te weinig treffers",
+    "KLAAR", "NOG EENS", "Te moe om te vechten",
   },
 };
 
