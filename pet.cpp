@@ -417,6 +417,16 @@ void Pet::release() {
 }
 
 // watch app: a Pokemon arriving from a game save, at its own level
+bool Pet::arriveByTrade(uint32_t nowEpoch) {
+  if (isEgg()) return false;
+  ceremony = CER_NONE;
+  starterPick = false;
+  registerSpecies(speciesId);  // la Pokedex que hay ahora es la del jugador que lo recibe
+  setClock(nowEpoch);          // el tiempo del otro movil no cuenta aqui (y guarda)
+  save();
+  return true;
+}
+
 void Pet::adoptVisitor(int16_t dex, uint16_t lvl, bool shy, const char *name) {
   if (dex < 1 || dex > DEX_COUNT) return;
   visitor = true;
@@ -537,6 +547,38 @@ void Pet::feedCandy() {
   weight = clamp100(weight + 12);  // las chuches pasan factura
   eatUntil = millis() + EAT_ANIM_MS;
   registerCare();
+  save();
+}
+
+// Paseo (app del reloj, pasos de HealthKit): cada 1.000 pasos son 10 min de edad
+// (experiencia: 6.000 pasos, un nivel), +3 de alegria y +1 de vinculo (el vinculo
+// sigue topado por dia en addBond). La app topa los pasos por dia y no da dos
+// veces los mismos.
+uint16_t Pet::walk(uint8_t thousands) {
+  if (thousands == 0 || isEgg() || ceremony != CER_NONE) return 0;
+  uint16_t before = level();
+  uint16_t mins = (uint16_t)thousands * WALK_MIN_PER_K;
+  ageMinutes += mins;
+  joy = clamp100(joy + 3 * thousands);
+  for (uint8_t i = 0; i < thousands; i++) addBond(1);
+  registerCare();
+  checkMedals();
+  if (level() > before) sfxPlay(SFX_LEVEL);
+  save();
+  return mins;
+}
+
+void Pet::walkBerry(uint8_t color) {
+  if (isEgg() || ceremony != CER_NONE) return;
+  if (lovesBerry(color)) {
+    fullness = clamp100(fullness + 20);
+    joy = clamp100(joy + 10);
+    berryKnown = true;
+    addBond(2);
+    checkMedals();
+  } else {
+    fullness = clamp100(fullness + 15);
+  }
   save();
 }
 

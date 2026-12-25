@@ -33,7 +33,8 @@ with these differences:
 On the watch: **Status → Send to PC**. On the page you can also tap a watch
 Pokémon and choose **Bring to PC**, and it leaves at the watch's next sync. It
 appears under **Back from the watch**; **Put in box** writes it to the first
-free box slot.
+free box slot, and **Remove** drops it without writing it (a copy you don't
+want). The same Pokémon sent from both the watch and the iPhone is taken once.
 
 - **A Pokémon from your save goes home as itself**, with the levels and
   evolutions it gained on the watch. Its EXP is set to its new level, and its

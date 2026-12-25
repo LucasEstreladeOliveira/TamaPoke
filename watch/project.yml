@@ -58,11 +58,14 @@ targets:
           NSAllowsLocalNetworking: true
         NSLocalNetworkUsageDescription: TamaPoke syncs Pokémon with TamaPoke Link on your Mac.
         TPAppGroup: group.$(TAMAPOKE_BUNDLE_ID)
+        NSHealthShareUsageDescription: TamaPoke reads your step count so your walks can raise your Pokémon. It never writes to Health.
     entitlements:
       path: TamaPoke.entitlements
       properties:
         com.apple.security.application-groups:
           - group.$(TAMAPOKE_BUNDLE_ID)
+        # step walks (App/Game/Walk.swift): reads the step count
+        com.apple.developer.healthkit: true
     dependencies:
       - target: TamaPokeWidget
     settings:
@@ -131,10 +134,22 @@ targets:
         TPLinkToken: $(TAMAPOKE_LINK_TOKEN)
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
-        NSLocalNetworkUsageDescription: TamaPoke syncs Pokémon with TamaPoke Link on your Mac.
+        NSLocalNetworkUsageDescription: TamaPoke syncs Pokémon with TamaPoke Link on your Mac and finds friends nearby to trade with.
         UILaunchScreen: {}
+        # the Lock Screen's Live Activity (Phone/LiveActivity, PhoneWidget)
+        NSSupportsLiveActivities: true
+        # face-to-face trades (Phone/Trade): MultipeerConnectivity's Bonjour service
+        NSBonjourServices:
+          - _tamapoke-trade._tcp
+          - _tamapoke-trade._udp
+        NSHealthShareUsageDescription: TamaPoke reads your step count so your walks can raise your Pokémon. It never writes to Health.
+    entitlements:
+      path: Phone/TamaPokePhone.entitlements
+      properties:
+        com.apple.developer.healthkit: true
     dependencies:
       - target: TamaPokeWatch
+      - target: TamaPokePhoneWidget
     settings:
       base:
         PRODUCT_NAME: TamaPoke
@@ -156,6 +171,35 @@ targets:
       configs:
         Debug:
           GCC_PREPROCESSOR_DEFINITIONS: $(inherited) TAMAPOKE_NATIONAL_DEX=1 TP_BERRY_KINDS=5 DEBUG=1
+
+  # the iPhone's Live Activity (Lock Screen, Dynamic Island, the watch's Smart Stack):
+  # the pet on screen and its needs. The app starts it (Phone/LiveActivity).
+  TamaPokePhoneWidget:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "18.0"
+    sources:
+      - path: PhoneWidget
+      - path: Phone/LiveActivity/PetActivity.swift
+        group: PhoneWidget
+    info:
+      path: PhoneWidget/Info.plist
+      properties:
+        CFBundleDisplayName: TamaPoke
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_NAME: TamaPokePhoneWidget
+        PRODUCT_BUNDLE_IDENTIFIER: $(TAMAPOKE_PHONE_BUNDLE_ID).live
+        DEVELOPMENT_TEAM: $(TAMAPOKE_TEAM)
+        CODE_SIGN_STYLE: Automatic
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
+        LD_RUNPATH_SEARCH_PATHS: $(inherited) @executable_path/Frameworks @executable_path/../../Frameworks
 
   # the watch-face complication (WidgetKit): shows the selected pet, awake or asleep
   TamaPokeWidget:

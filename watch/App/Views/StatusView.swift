@@ -4,6 +4,7 @@ import SwiftUI
 struct StatusView: View {
     @EnvironmentObject var game: GameStore
     @EnvironmentObject var sprites: SpriteLibrary
+    @ObservedObject private var walk = Walk.shared
     @State private var renaming = false
     @State private var newName = ""
     @State private var confirmRelease = false
@@ -55,6 +56,7 @@ struct StatusView: View {
                         }
                     }
                 }
+                walkCard(s)
                 card("Trainer", icon: "person.fill", tint: BW.blue) {
                     row("Streak", "\(s.streak) days", extra: "best \(s.bestStreak)")
                     row("Medals earned", "\(s.totalMedals)")
@@ -130,6 +132,42 @@ struct StatusView: View {
         }
         .sheet(isPresented: $confirmRelease) { DecisionSheet(kind: .release).crtScreen() }
         .sheet(isPresented: $confirmSend) { SendToPCSheet(slot: game.activeSlot).crtScreen() }
+    }
+
+    /// The day's steps (Walk): what they gave, the next reward, the week.
+    private func walkCard(_ s: PetState) -> some View {
+        card("Walk", icon: "figure.walk", tint: Color(hex: 0x58B848)) {
+            switch walk.access {
+            case .unavailable:
+                Text("Step counting isn't available on this device.")
+                    .font(.bw(BW.compact ? 11 : 14, .medium))
+            case .notAsked:
+                Text("Your steps can raise your Pokémon: every 1,000 gives XP, joy and bond.")
+                    .font(.bw(BW.compact ? 11 : 14, .medium))
+                Button("Count my steps") { Task { await walk.ask() } }
+                    .font(.bw(BW.compact ? 12 : 15))
+                    .foregroundStyle(BW.blue)
+                    .buttonStyle(.plain)
+            case .allowed:
+                row("Today", walk.today.formatted() + " steps")
+                BWBar(label: "NEXT", value: walk.toNext == 0 ? 1 : 1 - Double(walk.toNext) / Double(Walk.stepsPerReward),
+                      color: Color(hex: 0x58B848))
+                Text(walk.toNext == 0 ? "Today's walk is complete!" : "\(walk.toNext.formatted()) steps to the next reward")
+                    .font(.bw(BW.compact ? 10 : 13, .medium)).foregroundStyle(BW.faint)
+                let g = walk.gaveToday
+                if !g.isEmpty {
+                    row("Gave today", "+\(g.xp) XP", extra: "+\(g.bond) bond" + (g.berries > 0 ? " · \(g.berries) berries found" : ""))
+                } else if s.isEgg && walk.today >= Walk.stepsPerReward {
+                    Text("Your steps wait until it hatches.").font(.bw(BW.compact ? 10 : 13, .medium))
+                }
+                row("This week", walk.week.formatted() + " steps")
+                if walk.week == 0 {
+                    Text("No steps? Allow TamaPoke in Settings → Privacy & Security → Health.")
+                        .font(.system(size: 10)).foregroundStyle(BW.faint)
+                }
+            }
+        }
+        .task { await walk.update() }
     }
 
     /// A section: its band, then a light window with the rows.

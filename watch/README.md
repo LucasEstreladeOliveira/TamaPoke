@@ -72,7 +72,17 @@ Swipe up and down (or turn the Digital Crown) between five pages:
   for your strongest, shown by its type's symbol, with effects in type (flames,
   bolts, droplets…). Swipe to dodge when the opponent warns with its move's type.
   Stats, the type chart and same-type bonus decide the damage; winning trains more.
-- **Status**: needs, battle stats, bond, streak, medals, nickname, sprite downloads.
+- **Status**: needs, battle stats, bond, your walk, streak, medals, nickname, sprite downloads.
+- **Walks**: your steps raise the Pokémon on screen. The first time the app opens
+  it asks to read your **step count from Apple Health** (read only; it never writes).
+  Each time it opens, every 1,000 steps that day gives **10 XP** (a level is 60),
+  +3 joy and +1 bond, and every 4,000 it finds a berry on the way and eats it. Up to
+  20,000 steps a day count, and yesterday's last steps are given the next morning.
+  The same steps never give twice: what each day gave is kept by date and shared
+  between the watch and the iPhone, and turning the clock back gives nothing. An
+  egg keeps your steps until it hatches. **Status → Walk** shows today's steps, the
+  next reward, what they gave and the week's total; without Health access, the
+  card says how to turn it on (Settings → Privacy & Security → Health → TamaPoke).
 - **Pokédex**: all 964, by generation. Raised species show their sprite; tap one
   for its animation, base stats and evolutions.
 
@@ -104,8 +114,11 @@ the watch app on its own, as above).
 
 - **One game on both.** The first time it opens, the iPhone app waits for your
   watch's game (open TamaPoke on the watch) and takes it over. After that, whatever
-  you do on either one goes to the other (WatchConnectivity): the one you played on
-  last wins. Without a watch, "Start a new game on this iPhone" plays on the phone alone.
+  you do on either one goes to the other (WatchConnectivity). The two games are
+  merged one Pokémon at a time: each keeps the care it got last, on whichever
+  device, so playing on both while they can't reach each other loses nothing. A
+  Pokémon that left (a farewell, Send to PC, a release) stays gone on both and
+  goes to the PC only once. Without a watch, "Start a new game on this iPhone" plays on the phone alone.
 - **Everything from the watch:** Home with all care actions and minigames, the
   Park, the Pokédex, team, stats, medals and syncing with TamaPoke Link.
 - **Dress Up:** a dressing room with 25 accessories (hats, glasses, bows, held
@@ -113,6 +126,22 @@ the watch app on its own, as above).
   Drag to move, pinch and twist to size and turn it, flip it, put it behind, take it
   off by dragging it away; undo. **OK!** keeps the outfit. Each Pokémon has its own,
   and it's worn on the home screen and in the Park, on the watch too.
+- **Trade face to face** (Team → Trade with a friend nearby): swap Pokémon with
+  another iPhone running TamaPoke, over Wi-Fi or Bluetooth with no Mac or internet
+  (MultipeerConnectivity; iOS asks once to find devices on the local network).
+  Each phone lists the trainers nearby; tap one, they accept, and you both pick a
+  Pokémon from your team. The swap happens only once **both** have confirmed the
+  pair on screen, and changing either offer clears both confirmations. The whole
+  Pokémon travels: species, shiny, level, genes, training, needs, bond, nickname
+  and outfit, and it fills your Pokédex. Your Pokédex, streak and records stay
+  yours. Eggs and Pokémon from your game save can't be traded. Your watch follows
+  at its next sync: the Pokémon you gave leaves it and the new one arrives.
+  If the connection drops mid-trade, nobody loses a Pokémon: before the last
+  step nothing has moved; in the split second of the swap itself, the phone that
+  started it keeps its Pokémon locked until the two phones meet in Trade again,
+  and then finishes or undoes the trade. The rules are in `Phone/Trade/TradeProtocol.swift`,
+  and `tools/test_trade.sh` cuts the connection after every message of a trade
+  and checks that each Pokémon ends up in exactly one place.
 
 The reminders and the automatic PC sync stay on the watch.
 

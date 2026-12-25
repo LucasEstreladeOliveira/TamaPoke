@@ -65,6 +65,21 @@ final class GameStore: ObservableObject {
         }
         pair.onApply = { [weak self] in self?.reloadFromStorage() }
         pair.start()
+        Task { await Walk.shared.update() }
+    }
+
+    /// A face-to-face trade swapped a pet (iPhone, Phone/Trade): show the team as
+    /// it is now, and tell the watch (the new pet is the one on screen).
+    func traded() {
+        refresh()
+        loadVisitors(count: team.count)
+        changed()
+    }
+
+    /// The day's steps raised the pet on screen (Walk): show it, and tell the other device.
+    func walked() {
+        refresh()
+        changed()
     }
 
     /// A game came from the other device and is in storage now: run it.
@@ -79,8 +94,14 @@ final class GameStore: ObservableObject {
         refresh()
     }
 
-    /// Something the player did: the other device gets the game.
-    private func changed() { PairSync.shared.localChange() }
+    /// Something the player did: the other device gets the game. `pets` are the
+    /// slots it touched (the pet on screen unless said), so a merge keeps them
+    /// as they are here; a change to the team alone touches none.
+    private func changed(_ pets: [Int]? = nil) {
+        let n = Int(tp_slot_count())
+        PetIdentity.touched((pets ?? [Int(tp_active_slot())]).filter { $0 >= 0 && $0 < n })
+        PairSync.shared.localChange()
+    }
 
     func setActive(_ active: Bool) {
         guard started else { return }
@@ -90,6 +111,7 @@ final class GameStore: ObservableObject {
             refresh()
             startTimer()
             Reminders.cancel()
+            Task { await Walk.shared.update() }
         } else {
             syncClock()  // persists the clock: the next launch counts only the real gap
             tp_flush_save()
@@ -150,6 +172,7 @@ final class GameStore: ObservableObject {
             all.append(PetState(c))
         }
         let active = Int(tp_active_slot())
+        PetIdentity.update(all)
         if all.count != team.count || zip(all, team).contains(where: { $0.visitor != $1.visitor || $0.species != $1.species }) {
             loadVisitors(count: all.count)
         }
@@ -157,6 +180,9 @@ final class GameStore: ObservableObject {
         if active != activeSlot { activeSlot = active }
         if all[active] != state { state = all[active] }
         ComplicationBridge.shared.update(state, name: name(of: state))
+        #if os(iOS)
+        PetActivityController.shared.update(state, name: name(of: state))   // the Lock Screen (Phone/LiveActivity)
+        #endif
         prefetchUpcoming()
         syncIfTeamChanged()
     }
@@ -254,6 +280,12 @@ final class GameStore: ObservableObject {
 
     @Published private(set) var caught: [Catch] = GameStore.loadCaught()
     private static let caughtKey = "caught.pending"
+    /// The same bytes for the same list on both devices (PairSync compares them).
+    private static let encoder: JSONEncoder = {
+        let e = JSONEncoder()
+        e.outputFormatting = .sortedKeys
+        return e
+    }()
 
     private static func loadCaught() -> [Catch] {
         guard let d = UserDefaults.standard.data(forKey: caughtKey) else { return [] }
@@ -261,13 +293,13 @@ final class GameStore: ObservableObject {
     }
 
     private func saveCaught() {
-        UserDefaults.standard.set(try? JSONEncoder().encode(caught), forKey: Self.caughtKey)
+        UserDefaults.standard.set(try? Self.encoder.encode(caught), forKey: Self.caughtKey)
     }
 
     func recordCatch(species: Int, level: Int, shiny: Bool) {
         caught.append(Catch(id: "catch-" + UUID().uuidString, species: species, level: level, shiny: shiny, at: Date()))
         saveCaught()
-        changed()
+        changed([])
         syncIfTeamChanged()   // send it on its way (the team key includes catches)
     }
 
@@ -285,10 +317,11 @@ final class GameStore: ObservableObject {
         let genes: [Int]
         let bond: Int
         let at: Date
+        var uid: String?   // the pet's id (PetIdentity): one goodbye per pet, whichever device says it
     }
 
     @Published private(set) var farewells: [Farewell] = GameStore.loadFarewells()
-    static let farewellsKey = "farewell.pending"
+    nonisolated static let farewellsKey = "farewell.pending"
 
     private static func loadFarewells() -> [Farewell] {
         guard let d = UserDefaults.standard.data(forKey: farewellsKey) else { return [] }
@@ -296,17 +329,26 @@ final class GameStore: ObservableObject {
     }
 
     private func saveFarewells() {
-        UserDefaults.standard.set(try? JSONEncoder().encode(farewells), forKey: Self.farewellsKey)
+        UserDefaults.standard.set(try? Self.encoder.encode(farewells), forKey: Self.farewellsKey)
     }
 
     /// Hand the goodbyes to the Mac; each leaves the list once the Mac has it.
     private func sendFarewells() async -> [String] {
         var sent: [String] = []
         for f in farewells {
+            // one without an id is from before pet ids, when the same goodbye could
+            // be said on both devices: dropped. So is one the Mac already has.
+            guard let uid = f.uid, !PetIdentity.wasSent(uid), !PetIdentity.wasSent(f.id) else {
+                farewells.removeAll { $0.id == f.id }
+                saveFarewells()
+                continue
+            }
             let body = LinkClient.Deposit(id: f.id, slot: -1, species: f.species, level: f.level, shiny: f.shiny,
-                                          nick: f.nick, genes: f.genes, bond: f.bond, raw: nil)
+                                          nick: f.nick, genes: f.genes, bond: f.bond, raw: nil, uid: uid)
             guard (try? await LinkClient.post("/api/watch/deposit", body, as: LinkClient.OK.self)) != nil else { break }
             farewells.removeAll { $0.id == f.id }
+            PetIdentity.sent(f.id)
+            PetIdentity.sent(uid)
             saveFarewells()
             sent.append(f.nick.isEmpty ? Dex.name(f.species) : f.nick)
         }
@@ -321,6 +363,7 @@ final class GameStore: ObservableObject {
                                                 caught: true, ball: 2)
             guard (try? await LinkClient.post("/api/watch/deposit", body, as: LinkClient.OK.self)) != nil else { break }
             caught.removeAll { $0.id == c.id }
+            PetIdentity.sent(c.id)
             saveCaught()
             sent.append(Dex.name(c.species))
         }
@@ -414,7 +457,7 @@ final class GameStore: ObservableObject {
             link.message = parts.isEmpty ? (quiet ? link.message : "All synced.") : parts.joined(separator: " ")
             syncedKey = teamKey
             failedKey = nil
-            if !arrived.isEmpty || !sent.isEmpty { changed() }   // the team changed: the other device should know
+            if !arrived.isEmpty || !sent.isEmpty { changed([]) }   // the team changed: the other device should know
         } catch {
             failedKey = teamKey
             failedAt = Date()
@@ -442,7 +485,7 @@ final class GameStore: ObservableObject {
             guard try await deposit(slot: slot) else { return false }
             link.failed = false
             link.message = "\(n) went to the PC."
-            changed()
+            changed([])
             link.lastSync = Date()
             Haptics.play(4)
             return true
@@ -470,9 +513,15 @@ final class GameStore: ObservableObject {
                 tp_slot_set_extra(Int32(slot), "pending:" + id!)
             }
         }
+        let uid = PetIdentity.uid(slot: slot)
         let body = LinkClient.Deposit(id: id!, slot: slot, species: Int(s.species), level: Int(s.level), shiny: s.shiny,
-                                      nick: s.nick, genes: s.genes, bond: Int(s.bond), raw: v?.raw)
+                                      nick: s.nick, genes: s.genes, bond: Int(s.bond), raw: v?.raw, uid: uid)
         _ = try await LinkClient.post("/api/watch/deposit", body, as: LinkClient.OK.self)
+        // it left: the other device drops it too, and it can't be sent again
+        if let uid {
+            PetIdentity.departed(uid)
+            PetIdentity.sent(uid)
+        }
         // still the same pet in that slot? (the team can't change while we wait, but be sure)
         guard team.indices.contains(slot), team[slot].species == s.species else { return true }
         tp_remove_slot(Int32(slot), UInt32(Date().timeIntervalSince1970))
@@ -493,14 +542,14 @@ final class GameStore: ObservableObject {
     func select(slot: Int) {
         tp_set_active_slot(Int32(slot))
         refresh()
-        changed()
+        changed([])
     }
 
     @discardableResult
     func addToTeam() -> Bool {
         let i = tp_add_slot(UInt32(Date().timeIntervalSince1970))
         refresh()
-        changed()
+        changed([])
         if i >= 0 { Haptics.play(4) }
         return i >= 0
     }
@@ -528,7 +577,9 @@ final class GameStore: ObservableObject {
     /// A teammate in the park won the berry or toy you tossed.
     func parkTreat(slot: Int, berry: Int?) {
         guard team.indices.contains(slot) else { return }
-        act { tp_park_treat(Int32(slot), Int8(berry ?? -1)) }
+        tp_park_treat(Int32(slot), Int8(berry ?? -1))
+        refresh()
+        changed([slot])
     }
     func caress() {
         guard canCare else { return }
@@ -546,12 +597,13 @@ final class GameStore: ObservableObject {
     /// the pet itself goes to a PC box of the game save (through TamaPoke Link).
     func farewell() {
         let s = state
+        let uid = PetIdentity.uid(slot: Int(tp_active_slot()))
         act { tp_farewell() }
         guard state.ceremony == UInt8(TP_CER_FAREWELL), !s.isEgg, !s.visitor else { return }
         farewells.append(Farewell(id: "farewell-" + UUID().uuidString, species: Int(s.species), level: Int(s.level),
-                                  shiny: s.shiny, nick: s.nick, genes: s.genes, bond: Int(s.bond), at: Date()))
+                                  shiny: s.shiny, nick: s.nick, genes: s.genes, bond: Int(s.bond), at: Date(), uid: uid))
         saveFarewells()
-        changed()   // the other device keeps the goodbye too, until the Mac has it
+        changed([])   // the other device keeps the goodbye too, until the Mac has it
         sendFarewellsSoon()
     }
 
@@ -568,7 +620,7 @@ final class GameStore: ObservableObject {
             if !sent.isEmpty {
                 link.message = sent.joined(separator: ", ") + " went to the PC."
                 link.lastSync = Date()
-                changed()
+                changed([])
             }
         }
         #else
