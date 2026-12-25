@@ -8,6 +8,7 @@
 
 mod audio;
 mod clock;
+mod keys;
 mod lcd;
 mod net;
 mod setup;
@@ -28,6 +29,7 @@ use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tamapoke_link_core::router::{Config, Link, Pack};
+use tamapoke_link_core::screen::Boxes;
 use tamapoke_link_core::state::State;
 
 /// Hold BOOT this long to forget the Wi-Fi and go back to TamaPoke-Setup.
@@ -69,22 +71,26 @@ fn main() -> Result<()> {
     pack.drop_bad(&pack_note.1);
     let st = std::fs::read(Path::new(store::STATE_DIR).join("state.json")).map(|b| State::load(&b)).unwrap_or_default();
     let mut link = Link::new(st, pack, Config::device(&watch_token, &ds_token));
-    if let Some(v) = lcd::load_saved() {
-        // the box the screen showed before the restart, until the DSi opens a save again
-        link.shown = Some(v);
+    let saved = lcd::load_saved();
+    if let Some((v, _)) = &saved {
+        // the boxes the screen had before the restart, until the DSi opens a save again
+        link.shown = Some(v.clone());
         link.shown_version = 1;
     }
 
-    let boot_view = link.shown.clone().map(|v| {
-        let sprites = tamapoke_link_core::screen::load_sprites(link.pack.sprites.as_ref(), &v);
-        (v, sprites)
-    });
+    let sprites = link.pack.sprites.clone();
+    let mut boxes = saved.map(|(v, at)| Boxes::new(v, at)).unwrap_or_default();
+    boxes.load(sprites.as_deref(), || true); // all there when the tube opens onto it
 
     // --- the screen and the sound: the tube warms up while the Wi-Fi joins
     let status: lcd::Status = Arc::new(Mutex::new(String::new()));
     let ready: Arc<OnceLock<Arc<net::Shared>>> = Arc::new(OnceLock::new());
     match lcd::Lcd::new(peripherals.spi2, pins.gpio12, pins.gpio11, pins.gpio10, pins.gpio9, pins.gpio14, pins.gpio13) {
-        Ok(screen) => lcd::run(screen, status.clone(), ready.clone(), boot_view)?,
+        Ok(screen) => {
+            let screen = lcd::run(screen, status.clone(), ready.clone(), boxes, sprites)?;
+            // the two grey buttons: the box to the left, the box to the right
+            keys::watch(PinDriver::input(pins.gpio15, Pull::Up)?, PinDriver::input(pins.gpio16, Pull::Up)?, screen)?;
+        }
         Err(e) => log::warn!("no screen ({e}): the link works without it"),
     }
     if pack_mounted.is_ok() {

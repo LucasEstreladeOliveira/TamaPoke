@@ -318,6 +318,13 @@ def main():
                                       (tuple(np.array((CX, -mc.DECK_D / 2, mc.deck_zb)) + keys_off - (0, 12 * k, 0) + slope_n * 10 * k),
                                        tuple(np.array((CX, -mc.DECK_D / 2 - 34 * k, mc.deck_zb)) + slope_n * 6 * k))])
 
+    # 4, first: the switches into their pockets, the loose buttons over them, the panel off
+    lift = lambda mm: slope_n * mm
+    sw_items = [('keyboard', 0, False)] + [(n, lift(13), False) for n in ('power_switch', 'power_plunger', 'box_switch', 'box_plunger')] \
+        + [(n, lift(13 + 14 * k), False) for n in ('keys', 'button')]
+    sw_arrows = [(tuple(mc.slope_point(u, v, 5.0)), tuple(mc.slope_point(u, v, -4.0))) for u, v, _ in mc.switches()]
+    pics['switches'] = render(s, sw_items, 24, 34, arrows=sw_arrows)
+
     # 5. the speaker and the amplifier (they don't grow, nor do their offsets)
     spk, amp = s.group('speaker'), s.group('amp')
     sy, sz = mc.SPK_C
@@ -366,7 +373,7 @@ def write_3in_page():
     rep('it plays the game\'s PC sound when it turns on.', 'it plays the game\'s PC sound when it turns on. '
         'This is the bigger version, around a 3.2-inch screen (<a href="index.html">the 2-inch guide</a>).')
     rep('<b>66 × 122 × 144 mm</b>', '<b>106 × 195 × 229 mm</b>')
-    for name in ('finished', 'parts', 'stand', 'bezel', 'display', 'keyboard', 'sound', 'board', 'inside', 'lid', 'palenight'):
+    for name in ('finished', 'parts', 'stand', 'bezel', 'display', 'switches', 'keyboard', 'sound', 'board', 'inside', 'lid', 'palenight'):
         s = s.replace(f"'{name}.png'", f"'{name}-3in.png'").replace(f'"{name}.png"', f'"{name}-3in.png"')
     # the link to this page, in its place a link back
     a = s.index('<section class="band" id="big"')
@@ -393,10 +400,12 @@ def write_3in_page():
         """<li>Press the four holder pads in behind its corners, two along the top edge and two along the bottom. They leave room for the SD card socket on the display's back. A dot of glue keeps each in place.</li>""")
     rep("""change <code>MADCTL</code> in <code>esp32/device/src/lcd.rs</code> to <code>0xB0</code>.""",
         """change the ILI9341's <code>MADCTL</code> in <code>esp32/device/src/lcd.rs</code> to <code>0xE8</code>.""")
+    # step 4: where to drill a body printed before the grey buttons worked
+    rep('12.5 and 24 mm from the body\'s left side and 18.9 mm above its bottom', '20 and 38.4 mm from the body\'s left side and 35.4 mm above its bottom')
     # wiring: the 3.2-inch display's names
     rep("""const disp = [['VCC','J1',0,'#e5484d'],['GND','J1',21,'#30364a'],['DIN','J1',16,'#30a46c'],['CLK','J1',17,'#f5a524'],['CS','J1',15,'#e8c547'],['DC','J1',14,'#3b82f6'],['RST','J1',19,'#a0673a'],['BL','J1',18,'#8b93a7']];""",
         """const disp = [['VCC','J1',0,'#e5484d'],['GND','J1',21,'#30364a'],['SDI(MOSI)','J1',16,'#30a46c'],['SCK','J1',17,'#f5a524'],['CS','J1',15,'#e8c547'],['DC','J1',14,'#3b82f6'],['RESET','J1',19,'#a0673a'],['LED','J1',18,'#8b93a7']];""")
-    rep("""s += device(20, 150, '2-inch display', '#2a5fb0', disp, -1);""", """s += device(20, 150, '3.2-inch display', '#2a5fb0', disp, -1);""")
+    rep("""s += device(20, 210, '2-inch display', '#2a5fb0', disp, -1);""", """s += device(20, 210, '3.2-inch display', '#2a5fb0', disp, -1);""")
     rep("""The display's cable and most jumper wires end in sockets that push straight onto the pins.""",
         """The jumper wires end in sockets that push straight onto the pins, the display's and the board's.""")
     # flashing
@@ -407,7 +416,7 @@ def write_3in_page():
 
 
 # a still frame for each animation in the PDF: warming up, the box, the line as it switches off
-STILLS = {'boot.gif': 20, 'screen.gif': 0, 'off.gif': 25}
+STILLS = {'boot.gif': 20, 'screen.gif': 0, 'turn.gif': 17, 'off.gif': 25}
 
 
 def write_pdfs():

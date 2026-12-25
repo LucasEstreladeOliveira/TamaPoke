@@ -243,23 +243,24 @@ fn pack_verify_finds_damage() {
 }
 
 #[test]
-fn box_view_reads_the_first_box() {
-    use tamapoke_link_core::screen::box_view;
+fn box_views_read_every_box() {
+    use tamapoke_link_core::screen::box_views;
     let sv = Save::new(save()).unwrap();
     let t = tables();
-    let v = box_view(&sv, Some(&t), 0);
-    assert_eq!(v.slots.len(), 30);
-    assert_eq!(v.name, sv.box_names()[0]);
+    let views = box_views(&sv, Some(&t));
+    assert_eq!(views.iter().map(|v| v.name.clone()).collect::<Vec<_>>(), sv.box_names());
+    assert_eq!(views.len(), 24);
     let g = golden();
-    // every Pokémon golden.json lists in box 1 is on screen, the rest of box 1 is empty
-    let mut want = vec![None; 30];
+    // every Pokémon golden.json lists in a box is on that box's screen, the other slots are empty
+    let mut want = vec![vec![None; 30]; 24];
     for m in g["mons"].as_array().unwrap() {
         let w = &m["where"];
-        if w[0] == "box" && w[1] == 0 {
-            want[w[2].as_u64().unwrap() as usize] = Some((m["describe"]["species"].as_u64().unwrap() as u16, m["parse"]["shiny"].as_bool().unwrap()));
+        if w[0] == "box" {
+            want[w[1].as_u64().unwrap() as usize][w[2].as_u64().unwrap() as usize] =
+                Some((m["describe"]["species"].as_u64().unwrap() as u16, m["parse"]["shiny"].as_bool().unwrap()));
         }
     }
-    let got: Vec<_> = v.slots.iter().map(|s| s.as_ref().map(|s| (s.nat, s.shiny))).collect();
+    let got: Vec<Vec<_>> = views.iter().map(|v| v.slots.iter().map(|s| s.as_ref().map(|s| (s.nat, s.shiny))).collect()).collect();
     assert_eq!(got, want);
-    assert!(want.iter().filter(|w| w.is_some()).count() >= 4);
+    assert!(want[0].iter().filter(|w| w.is_some()).count() >= 4);
 }

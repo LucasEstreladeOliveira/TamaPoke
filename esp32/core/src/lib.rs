@@ -8,6 +8,7 @@ pub mod env;
 pub mod font;
 pub mod gen5;
 pub mod http;
+pub mod keys;
 pub mod logic;
 pub mod pak;
 pub mod pyjson;

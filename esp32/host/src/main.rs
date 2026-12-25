@@ -125,32 +125,64 @@ fn main() {
             std::process::exit(if bad.is_empty() { 0 } else { 1 });
         }
         Some("render") if args.len() >= 4 => {
-            // tamapoke-link-host render PACK OUT [--save FILE | --demo | --message] [--boot | --off] [--no-crt] [--frames N]
+            // tamapoke-link-host render PACK OUT [--save FILE [--box N] | --demo | --message] [--boot | --off | --turn] [--no-crt] [--frames N]
             // writes OUT-000.ppm, ... (one frame every 50 ms) of the device's screen
             use tamapoke_link_core::screen;
             let (pack, _) = Pack::open(std::path::Path::new(&args[2]));
             let frames: usize = arg(&args, "--frames").map(|n| n.parse().expect("--frames N")).unwrap_or(1);
             let boot = args.iter().any(|a| a == "--boot");
-            let view = if let Some(f) = arg(&args, "--save") {
+            let at = arg(&args, "--box").map(|n| n.parse::<usize>().ok().filter(|n| *n > 0).expect("--box N") - 1).unwrap_or(0);
+            let turn = args.iter().any(|a| a == "--turn");
+            let views = if let Some(f) = arg(&args, "--save") {
                 let sv = tamapoke_link_core::savefile::Save::new(std::fs::read(f).expect("save")).unwrap_or_else(|e| panic!("{}", e.0));
-                Some(screen::box_view(&sv, pack.tables.as_ref(), 0))
+                screen::box_views(&sv, pack.tables.as_ref())
             } else if boot || args.iter().any(|a| a == "--demo") {
                 // #1 to #30, like the game's Pokédex grid
                 let slots = (1..=30u16).map(|n| Some(screen::Slot { nat: n, shiny: false, egg: false, nick: String::new() })).collect();
-                Some(screen::BoxView { name: "Box 1".into(), trainer: String::new(), slots })
+                let mut views = vec![screen::BoxView { name: "Box 1".into(), trainer: String::new(), slots }];
+                if turn {
+                    let slots = (31..=60u16).map(|n| Some(screen::Slot { nat: n, shiny: false, egg: false, nick: String::new() })).collect();
+                    views.push(screen::BoxView { name: "Box 2".into(), trainer: String::new(), slots });
+                }
+                views
             } else {
-                None
+                vec![]
             };
-            let sprites = view.as_ref().map(|v| screen::load_sprites(pack.sprites.as_ref(), v)).unwrap_or_default();
+            let mut boxes = screen::Boxes::new(views, at);
+            boxes.load(pack.sprites.as_deref(), || true);
             let mut px = vec![0u16; screen::W * screen::H];
             // as the device shows it: with the CRT look (--no-crt for the plain picture)
             let crt = (!args.iter().any(|a| a == "--no-crt")).then(screen::CrtFilter::new);
             let off = args.iter().any(|a| a == "--off");
+            let mut old = px.clone();
             for k in 0..frames {
-                match &view {
-                    Some(v) => screen::render_box(&mut px, v, &sprites, k as u64 * 50),
+                // --turn: the right button pressed after 1.2 s, the left one 2 s later (frames 40 ms apart)
+                let presses = [(30, 1), (80, -1)];
+                let last = presses.iter().rev().find(|p| turn && k >= p.0);
+                let ms = k as u64 * if turn { 40 } else { 50 };
+                let mut lit = screen::Arrows::default();
+                if let Some(&(at, by)) = last {
+                    if k == at {
+                        screen::render_box(&mut old, boxes.view().expect("a box"), boxes.sprites(), lit, ms);
+                        boxes.turn(by);
+                    } else if (k - at) as u64 * 40 > screen::SLIDE_MS {
+                        let mut n = 4; // about what the device loads per frame
+                        boxes.load(pack.sprites.as_deref(), || {
+                            n -= 1;
+                            n >= 0
+                        });
+                    }
+                    lit = screen::Arrows { left: by < 0 && k < at + 5, right: by > 0 && k < at + 5 };
+                }
+                match boxes.view() {
+                    Some(v) => {
+                        screen::render_box(&mut px, v, boxes.sprites(), lit, ms);
+                        if let Some(&(at, by)) = last {
+                            screen::slide(&mut px, &old, by > 0, (k - at) as u64 * 40);
+                        }
+                    }
                     None => screen::render_message(&mut px, "TamaPoke Link", &screen::wrap(
-                        "Open TamaPoke Link on the DSi: the first box of your save shows here. Link at 192.168.1.50:8642", 250)),
+                        "Open TamaPoke Link on the DSi: your boxes show here. Link at 192.168.1.50:8642", 250)),
                 }
                 if boot {
                     // --boot: the tube warming up onto the box, the Wi-Fi joined after 3.5 s
