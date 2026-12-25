@@ -1,8 +1,10 @@
 //! The link's own screen: the boxes of the save the DSi last opened, one at a
 //! time (the keyboard's two grey buttons turn them), as the game shows a box: the box's name in a bar with arrows, and its 30
 //! Pokémon as animated sprites (the pack's, the same ones the DSi lists use)
-//! on a grassy wallpaper. 320 x 240 pixels, RGB565, drawn into a buffer the
+//! on the wallpaper the box has in the game. 320 x 240 pixels, RGB565, drawn into a buffer the
 //! device sends to the display (and the Mac turns into PNGs for previews).
+
+mod wallpaper;
 
 use crate::font;
 use crate::gen5;
@@ -22,6 +24,10 @@ pub const ROWS: usize = 5;
 pub struct BoxView {
     pub name: String,
     pub trainer: String,
+    /// The game's number for the box's wallpaper (0 to 23; an older firmware's
+    /// saved boxes have none).
+    #[serde(default)]
+    pub wallpaper: u8,
     /// 30 slots, row by row.
     pub slots: Vec<Option<Slot>>,
 }
@@ -53,7 +59,7 @@ fn box_view(sv: &Save, tables: Option<&Tables>, b: usize, name: String, trainer:
             Some(Slot { nat, shiny: p.shiny, egg: p.egg, nick: p.nickname })
         })
         .collect();
-    BoxView { name, trainer, slots }
+    BoxView { name, trainer, wallpaper: sv.box_wallpaper(b), slots }
 }
 
 /// The sprite for one slot, from the pack's sprites.pak (eggs and empty slots
@@ -203,13 +209,6 @@ const FRAME: u16 = rgb(104, 110, 128);
 const FRAME_DARK: u16 = rgb(72, 76, 92);
 const BUTTON: u16 = rgb(214, 216, 226);
 const BUTTON_LIT: u16 = rgb(255, 196, 72);
-const SKY_TOP: u16 = rgb(150, 206, 238);
-const SKY_LOW: u16 = rgb(214, 238, 248);
-const TREE: u16 = rgb(84, 156, 72);
-const TREE_LIGHT: u16 = rgb(126, 190, 96);
-const GRASS: u16 = rgb(146, 204, 122);
-const GRASS_MARK: u16 = rgb(120, 180, 98);
-const GRASS_SPARK: u16 = rgb(168, 218, 146);
 const WHITE: u16 = rgb(250, 250, 250);
 const INK: u16 = rgb(52, 56, 72);
 const EGG: u16 = rgb(250, 244, 214);
@@ -329,24 +328,6 @@ impl Canvas<'_> {
         self.ellipse(cx, cy, 2, 2, WHITE);
     }
 
-    fn wallpaper(&mut self, top: i32) {
-        for y in top..H as i32 {
-            for x in 0..W as i32 {
-                let (cx, cy) = (x.rem_euclid(26), (y - top).rem_euclid(22));
-                let shift = if ((y - top) / 22) % 2 == 1 { 13 } else { 0 };
-                let gx = (x + shift).rem_euclid(26);
-                let c = if (gx == 4 || gx == 7) && (9..13).contains(&cy) {
-                    GRASS_MARK // a tuft: two short blades
-                } else if (cx + shift / 2).rem_euclid(26) == 18 && cy == 3 || (cx + shift / 2).rem_euclid(26) == 17 && cy == 4 && x % 2 == 0 {
-                    GRASS_SPARK
-                } else {
-                    GRASS
-                };
-                self.px[y as usize * W + x as usize] = c;
-            }
-        }
-    }
-
     fn arrow_button(&mut self, x: i32, y: i32, left: bool, lit: bool) {
         self.panel(x, y, 30, 32, FRAME, if lit { BUTTON_LIT } else { BUTTON });
         for k in 0..8 {
@@ -356,32 +337,15 @@ impl Canvas<'_> {
     }
 
     /// The bar across the top: arrows and a framed landscape with the title.
-    fn header(&mut self, title: &str, lit: Arrows) {
+    fn header(&mut self, title: &str, wallpaper: u8, lit: Arrows) {
         self.fill(0, 0, W as i32, 44, CREAM);
         self.fill(0, 42, W as i32, 2, CREAM_DARK);
         self.fill(0, 44, W as i32, 2, FRAME);
         self.arrow_button(4, 6, true, lit.left);
         self.arrow_button(W as i32 - 34, 6, false, lit.right);
         let (px, py, pw, ph) = (40, 4, W as i32 - 80, 36);
-        self.panel(px, py, pw, ph, FRAME, SKY_LOW);
-        for j in 0..ph - 4 {
-            let c = if j < 14 { SKY_TOP } else { SKY_LOW };
-            self.fill(px + 2, py + 2 + j, pw - 4, 1, c);
-        }
-        // a line of round trees along the bottom of the picture
-        let base = py + ph - 3;
-        for k in 0..((pw - 4) / 11) {
-            let tx = px + 6 + k * 11 + (k % 3) * 2;
-            let r = 5 + (k * 7 % 3);
-            self.ellipse(tx, base - r + 1, r, r, TREE);
-            self.ellipse(tx - 1, base - r - 1, r - 2, r - 2, TREE_LIGHT);
-        }
-        self.fill(px + 2, base - 2, pw - 4, 2, TREE);
-        // a few clouds
-        for (cx, cy) in [(px + 40, py + 9), (px + pw - 60, py + 7)] {
-            self.ellipse(cx, cy, 8, 3, WHITE);
-            self.ellipse(cx + 7, cy - 1, 6, 3, WHITE);
-        }
+        self.panel(px, py, pw, ph, FRAME, WHITE);
+        self.landscape(wallpaper, px + 2, py + 2, pw - 4, ph - 4);
         let mut t: String = ds_text(title).chars().take(16).collect();
         if t.trim().is_empty() {
             t = "BOX 1".into();
@@ -402,9 +366,9 @@ pub struct Arrows {
 /// i's sprite when the pack has one.
 pub fn render_box(px: &mut [u16], view: &BoxView, sprites: &[Option<Sprite>], lit: Arrows, ms: u64) {
     let mut c = Canvas { px };
-    c.header(&view.name, lit);
+    c.header(&view.name, view.wallpaper, lit);
     let top = 46;
-    c.wallpaper(top);
+    c.wallpaper(view.wallpaper, top as usize);
     let (cw, ch) = (W as i32 / COLS as i32, (H as i32 - top) / ROWS as i32);
     let ticks = ms * 60 / 1000;
     for (i, slot) in view.slots.iter().enumerate().take(COLS * ROWS) {
@@ -461,8 +425,8 @@ pub fn slide(px: &mut [u16], old: &[u16], right: bool, ms: u64) {
 /// A message on the wallpaper (before any save, in setup, ...).
 pub fn render_message(px: &mut [u16], title: &str, lines: &[String]) {
     let mut c = Canvas { px };
-    c.header(title, Arrows::default());
-    c.wallpaper(46);
+    c.header(title, 0, Arrows::default());
+    c.wallpaper(0, 46);
     let (x, w) = (22, W as i32 - 44);
     let h = 24 + lines.len() as i32 * 14;
     let y = 46 + ((H as i32 - 46) - h) / 2;
@@ -541,7 +505,6 @@ pub fn crt_on(px: &mut [u16], ms: u64) {
     let wash = (1.0 - open) * 0.85 + 0.35 * (1.0 - warm).powi(2);   // washed out at first
     let bright = 0.55 + 0.45 * warm;
     let sat = 0.25 + 0.75 * warm;
-    let scan = 0.30 * (1.0 - warm);
     let vig = 0.75 * (1.0 - warm);
     // a brighter bar rolling down the screen, fading as the tube settles
     let roll_y = (t * 0.16) % (h + 60.0) - 30.0;
@@ -556,7 +519,6 @@ pub fn crt_on(px: &mut [u16], ms: u64) {
         let row = &src[sy.min(H - 1) * W..(sy.min(H - 1) + 1) * W];
         // the band's edges glow while it opens
         let edge = (1.0 - open) * (-((fy - top).min(top + band - fy)).powi(2) / 6.0).exp();
-        let line = if y % 2 == 1 { 1.0 - scan } else { 1.0 };
         let rb = 1.0 + roll * (-(fy - roll_y).powi(2) / 300.0).exp();
         let ny = (fy - cy) / cy;
         for x in 0..W {
@@ -564,7 +526,7 @@ pub fn crt_on(px: &mut [u16], ms: u64) {
             let v = 1.0 - vig * (nx * nx * 0.55 + ny * ny * 0.45).min(1.0);
             let c = unpack(row[x]);
             let grey = c[0] * 0.30 + c[1] * 0.59 + c[2] * 0.11;
-            let k = bright * line * rb * v;
+            let k = bright * rb * v;
             let mut o = [0.0; 3];
             for i in 0..3 {
                 let s = grey + (c[i] - grey) * sat;
@@ -619,11 +581,17 @@ pub fn crt_off(px: &mut [u16], ms: u64) {
     }
 }
 
-/// The look of a CRT, on every frame: darker scanlines between the lines of
-/// the picture, and the corners a little darker than the middle.
+/// The look of a CRT, on every frame: every other row is a little darker, by
+/// the same amount all over the screen and at all times. (Darkening the
+/// corners too would need more shades than RGB565 has: the lines would change
+/// strength in steps across the screen.)
 pub struct CrtFilter {
-    k: Vec<u16>, // a gain per pixel, 256 = as it is
+    r_b: [u16; 32],
+    g: [u16; 64],
 }
+
+/// How bright the darker rows are.
+const SCANLINE: f32 = 0.80;
 
 impl Default for CrtFilter {
     fn default() -> Self {
@@ -633,26 +601,16 @@ impl Default for CrtFilter {
 
 impl CrtFilter {
     pub fn new() -> Self {
-        let mut k = Vec::with_capacity(W * H);
-        for y in 0..H {
-            let ny = (y as f32 + 0.5) / H as f32 * 2.0 - 1.0;
-            // every other row is the dark gap between two scanlines
-            let scan = if y % 2 == 1 { 0.72 } else { 1.0 };
-            for x in 0..W {
-                let nx = (x as f32 + 0.5) / W as f32 * 2.0 - 1.0;
-                let r2 = (nx * nx + ny * ny) / 2.0;
-                let vig = 1.0 - 0.28 * r2 * r2.sqrt();
-                k.push((scan * vig * 256.0) as u16);
-            }
-        }
-        CrtFilter { k }
+        let dim = |v: usize| (v as f32 * SCANLINE).round() as u16;
+        CrtFilter { r_b: std::array::from_fn(dim), g: std::array::from_fn(dim) }
     }
 
     pub fn apply(&self, px: &mut [u16]) {
-        for (p, &k) in px.iter_mut().zip(&self.k) {
-            let (r, g, b) = ((*p >> 11) as u32, ((*p >> 5) & 63) as u32, (*p & 31) as u32);
-            let k = k as u32;
-            *p = (((r * k) >> 8) << 11 | ((g * k) >> 8) << 5 | ((b * k) >> 8)) as u16;
+        for row in px.chunks_mut(W).skip(1).step_by(2) {
+            for p in row {
+                let (r, g, b) = (*p >> 11, *p >> 5 & 63, *p & 31);
+                *p = self.r_b[r as usize] << 11 | self.g[g as usize] << 5 | self.r_b[b as usize];
+            }
         }
     }
 }
@@ -725,6 +683,7 @@ mod tests {
             .map(|b| BoxView {
                 name: format!("BOX {}", b + 1),
                 trainer: String::new(),
+                wallpaper: b as u8 % 16,
                 slots: (0..30).map(|i| Some(Slot { nat: b * 30 + i + 1, shiny: false, egg: false, nick: String::new() })).collect(),
             })
             .collect()
@@ -821,11 +780,12 @@ mod tests {
         let view = BoxView {
             name: "Café ♀ with a very long name".into(),
             trainer: "Rosé".into(),
+            wallpaper: 0,
             slots: (0..30).map(|i| (i % 4 != 3).then(|| Slot { nat: i as u16 + 1, shiny: false, egg: i == 5, nick: String::new() })).collect(),
         };
         render_box(&mut px, &view, &[], Arrows::default(), 12345);
         assert!(!px.contains(&BUTTON_LIT));
-        assert!(px.iter().any(|&p| p == GRASS) && px.iter().any(|&p| p == EGG) && px.iter().any(|&p| p == BALL_RED));
+        assert!(px.iter().any(|&p| p == EGG) && px.iter().any(|&p| p == BALL_RED));
         render_message(&mut px, "TamaPoke Link", &wrap("Open TamaPoke Link on the DSi to see your first box here.", 250));
         assert!(px.iter().any(|&p| p == INK));
         for ms in [0, 100, 200, 400, 600, 900, 1500, 2500, 2999] {
@@ -845,10 +805,12 @@ mod tests {
             px.copy_from_slice(&picture);
             crt_off(&mut px, ms);
         }
-        // the filter keeps the picture, a little darker, the odd rows more so
-        let f = CrtFilter::new();
+        // the filter leaves the even rows be and darkens every odd row alike
         let mut white = vec![WHITE; W * H];
-        f.apply(&mut white);
-        assert!(white[W * 120 + 160] != 0 && white[W * 120 + 160] > white[W * 121 + 160]);
+        CrtFilter::new().apply(&mut white);
+        for (y, row) in white.chunks(W).enumerate() {
+            assert!(row.iter().all(|&p| p == if y % 2 == 0 { WHITE } else { white[W] }));
+        }
+        assert!(white[W] != 0 && white[W] < WHITE);
     }
 }

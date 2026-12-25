@@ -137,14 +137,15 @@ fn main() {
                 let sv = tamapoke_link_core::savefile::Save::new(std::fs::read(f).expect("save")).unwrap_or_else(|e| panic!("{}", e.0));
                 screen::box_views(&sv, pack.tables.as_ref())
             } else if boot || args.iter().any(|a| a == "--demo") {
-                // #1 to #30, like the game's Pokédex grid
-                let slots = (1..=30u16).map(|n| Some(screen::Slot { nat: n, shiny: false, egg: false, nick: String::new() })).collect();
-                let mut views = vec![screen::BoxView { name: "Box 1".into(), trainer: String::new(), slots }];
-                if turn {
-                    let slots = (31..=60u16).map(|n| Some(screen::Slot { nat: n, shiny: false, egg: false, nick: String::new() })).collect();
-                    views.push(screen::BoxView { name: "Box 2".into(), trainer: String::new(), slots });
-                }
-                views
+                // 24 boxes in Pokédex order, each with the wallpaper a new game gives it
+                (0..24u16)
+                    .map(|b| screen::BoxView {
+                        name: format!("Box {}", b + 1),
+                        wallpaper: b as u8 % 16,
+                        slots: (1..=30).map(|n| Some(screen::Slot { nat: b * 30 + n, shiny: false, egg: false, nick: String::new() })).collect(),
+                        ..Default::default()
+                    })
+                    .collect()
             } else {
                 vec![]
             };

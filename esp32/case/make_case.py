@@ -100,18 +100,27 @@ KEY_UP = 1.6                                 # how far the keys stand above the 
 ROUND_UP = 3.6                               # the round button's dome
 SOCKET = 1.0
 # The round button is the power button: a loose cap whose flange is held
-# under the panel, pressing a 6 x 6 mm tactile switch (5 mm tall) in a pocket
-# in the keyboard. Its two wires run back through a channel into the body.
+# under the panel, pressing a silent 8 x 8 x 5 mm switch with a silicone dome
+# (4 pins; sold as G77 or KLT-112) in a pocket in the keyboard. Its wires run
+# back through a channel into the body. Measure your switch: if it's taller
+# than 5.2 mm the cap would hold it down, so set its height here.
 FLANGE = (1.4, 1.2)                          # how far the cap's flange sticks out, its thickness
 CAP_PLAY = 0.3                               # the gap round the cap in the panel's hole
-SWITCH = (6.0, 3.5, 5.0, 1.75)               # the switch: width, body height, height with its plunger, plunger radius
+SWITCH = (8.0, 3.0, 5.0, 1.75)               # the switch: width, body height, height with its dome, the dome's tip's radius
+SWITCH_LEGS = (9.4, 4.5)                     # across its legs, and between the two on one side
+SWITCH_GAP = 0.2                             # between the dome and the cap at rest
+# A silicone dome goes down 1 to 2 mm, where a clicky switch goes 0.25: that
+# much room under the flange, and more for a press on the cap's edge, which tips it.
+KEY_ROOM = 2.6
 WIRE_R = 1.6                                 # the wire channel's radius
+WIRE_OUT = (-5.9, -9.2)                      # how deep under the keys the wires' holes in the body are: the power button's, the grey ones'
 # The two grey buttons turn the boxes on the screen, left and right. They work
-# like the round one, each over a switch of its own. Beside each switch is room
-# for its legs, and under it for the wires; a groove between the two pockets
-# takes the wire that joins their grounds.
+# like the round one, each over a switch of its own. Beside every switch is room
+# for its legs, and under it for the wires; a groove between the two grey
+# ones' pockets takes the wire that joins their grounds.
 GREY_FLANGE = 1.0                            # how far their flange sticks out
-LEG_ROOM = (1.35, 3.0)                       # beside the switch on its two leg sides; under it
+GREY_EXTRA = 1.0                             # they stand this much higher than the cyan ones, to stay above the panel when pressed
+LEG_ROOM = (0.9, 2.6)                        # beside the switch on its two leg sides; under it
 # the navy panel the keys stand on, set into the keyboard's top with the
 # body's white border around it, as around the screen
 PANEL_T = 1.6                                # its thickness (and the recess's depth)
@@ -239,7 +248,7 @@ panel_uv = (PANEL_BORDER[0], PANEL_BORDER[1], W - PANEL_BORDER[0], SLOPE_L - PAN
 assert ROUND_KEY[0] + ROUND_KEY[2] < panel_uv[2] - 2 and ROUND_KEY[1] + ROUND_KEY[2] < panel_uv[3] - 2, \
     'the round button is off the panel'
 flange_w = -PANEL_T - FLANGE[1]                                 # the flange's underside (w, out of the deck)
-switch_w = flange_w - SWITCH[2]                                 # the switch pocket's floor
+switch_w = flange_w - SWITCH_GAP - SWITCH[2]                                 # the switch pocket's floor
 SPK_C = (40.0 * SCALE, Z0 + 32.0 * SCALE)                                       # the speaker's centre on the right wall: y, z
 SPK_R = SPEAKER[0] / 2 + 0.25
 
@@ -274,16 +283,16 @@ def slope_point(u, v, w):
 
 
 def switches():
-    """The three tactile switches: (u, v, the height in its pocket where the
-    wire channel starts). The power button's first, then the grey ones'."""
-    return [(ROUND_KEY[0], ROUND_KEY[1], switch_w + WIRE_R + 0.3)] \
-        + [(u, v, switch_w - LEG_ROOM[1] + WIRE_R) for u, v in GREY_KEYS]
+    """The three switches: (u, v, the height in its pocket where the wire
+    channel starts). The power button's first, then the grey ones'."""
+    return [(u, v, switch_w - LEG_ROOM[1] + WIRE_R) for u, v in [ROUND_KEY[:2]] + GREY_KEYS]
 
 
 def wire_exit(switch):
-    """Where a switch's wires leave the keyboard's tongue: x, z."""
-    u, v, w = switch
-    z = slope_point(u, v, w)[2]
+    """Where a switch's wires leave the keyboard's tongue: x, z. It doesn't
+    follow the switch's depth, so a body printed earlier still fits."""
+    u, v, _ = switch
+    z = slope_point(u, v, WIRE_OUT[0 if (u, v) == ROUND_KEY[:2] else 1])[2]
     return u, float(np.clip(z, deck_z0 + 2.0 + WIRE_R + 1.0, deck_zb - 3.0 - WIRE_R - 1.0))
 
 
@@ -309,7 +318,7 @@ def keys(kind, fit):
             sx = 1 - 0.8 / max(b[2] - b[0], 1.0)
             sy = 1 - 0.8 / max(b[3] - b[1], 1.0)
             c = ((b[0] + b[2]) / 2, (b[1] + b[3]) / 2)
-            top = cs.translate([-c[0], -c[1]]).extrude(KEY_UP, scale_top=[sx, sy]).translate([c[0], c[1], 0])
+            top = cs.translate([-c[0], -c[1]]).extrude(KEY_UP + (GREY_EXTRA if kind == 'grey' else 0), scale_top=[sx, sy]).translate([c[0], c[1], 0])
             k += top
         out = k if out is None else out + k
     return out
@@ -416,21 +425,20 @@ def make(fit):
         panel -= cs.extrude(PANEL_T + 2).translate([0, 0, -PANEL_T - 1])
     u, v, r = ROUND_KEY
     panel -= Manifold.cylinder(PANEL_T + 2, r + CAP_PLAY, quality=SEG).translate([u, v, -PANEL_T - 1])
-    # under the panel: room for the flange to move, the switch's pocket, and
-    # the wires' channel back to the tongue
-    deck -= on_slope(Manifold.cylinder(FLANGE[1] + 0.8, r + FLANGE[0] + 0.4, quality=SEG)
-                     .translate([u, v, flange_w - 0.8]))
-    sw = SWITCH[0] / 2 + 0.25
-    deck -= on_slope(box(u - sw, v - sw, switch_w, u + sw, v + sw, flange_w))
-    # the same for the grey buttons, with room for the switches' legs and wires
-    leg, under = LEG_ROOM
+    # under the panel: room for the flanges to move, then each switch's pocket,
+    # open to the top, with room for its legs left and right and wires under it
+    deck -= on_slope(Manifold.cylinder(FLANGE[1] + KEY_ROOM + 0.01, r + FLANGE[0] + 0.4, quality=SEG)
+                     .translate([u, v, flange_w - KEY_ROOM]))
     for cs in key_shapes('grey', GREY_FLANGE + 0.25):
-        deck -= on_slope(cs.extrude(FLANGE[1] + 0.8 + 0.01).translate([0, 0, flange_w - 0.8]))
-    for u, v in GREY_KEYS:
-        deck -= on_slope(box(u - sw, v - sw, switch_w, u + sw, v + sw, flange_w))
+        deck -= on_slope(cs.extrude(FLANGE[1] + KEY_ROOM + 0.01).translate([0, 0, flange_w - KEY_ROOM]))
+    sw = SWITCH[0] / 2 + 0.25
+    leg, under = LEG_ROOM
+    lv = SWITCH_LEGS[1] / 2 + 1.1
+    for u, v, _ in switches():
+        deck -= on_slope(box(u - sw, v - sw, switch_w, u + sw, v + sw, -PANEL_T + 0.01))
         for sgn in (-1, 1):
-            a, b = sorted((u + sgn * (sw - 0.4), u + sgn * (sw + leg)))
-            deck -= on_slope(box(a, v - sw, switch_w - under, b, v + sw, flange_w))
+            a, b = sorted((u + sgn * (sw - 0.6), u + sgn * (sw + leg)))
+            deck -= on_slope(box(a, v - lv, switch_w - under, b, v + lv, -PANEL_T + 0.01))
         deck -= on_slope(box(u - sw, v - WIRE_R, switch_w - under, u + sw, v + WIRE_R, switch_w + 0.01))
     (ua, va), (ub, _) = GREY_KEYS
     deck -= on_slope(box(ua + sw, va - 0.9, switch_w - under, ub - sw, va + 0.9, -PANEL_T + 0.01))
@@ -482,6 +490,17 @@ def make(fit):
     stem += box(CX - PEG[0] / 2, SY - PEG[0] / 2, fh + sh - 0.01, CX + PEG[0] / 2, SY + PEG[0] / 2, fh + sh + PEG[1], 1.0)
     p['stem'] = stem
     return p
+
+
+def switch_shape():
+    """A silent switch standing on z = 0: its body, its silicone dome, and its
+    legs, trimmed to 2 mm."""
+    a, (across, apart) = SWITCH[0] / 2 - 0.1, SWITCH_LEGS
+    dome = Manifold.cylinder(1.0, 3.0, SWITCH[3], quality=SEG).translate([0, 0, SWITCH[1]]) \
+        + Manifold.cylinder(SWITCH[2] - SWITCH[1], SWITCH[3], quality=SEG).translate([0, 0, SWITCH[1]])
+    legs = [box(min(sx * a, sx * across / 2), sy * apart / 2 - 0.35, -2.0,
+                max(sx * a, sx * across / 2), sy * apart / 2 + 0.35, 1.5) for sx in (-1, 1) for sy in (-1, 1)]
+    return {'switch': box(-a, -a, 0, a, a, SWITCH[1]), 'plunger': dome, 'legs': sum(legs, Manifold())}
 
 
 def hardware():
@@ -546,20 +565,10 @@ def hardware():
     h['amp_pcb'] = box(ax0, ay0, fz, ax0 + AMP[0], ay0 + AMP[1], fz + 1.6, 1.0)
     h['amp_header'] = box(ax0 + 1.5, ay0 + 1.2, fz + 1.6, ax0 + AMP[0] - 1.5, ay0 + 3.7, fz + 4.1)
     h['amp_pins'] = box(ax0 + 2.0, ay0 + 2.15, fz + 4.1, ax0 + AMP[0] - 2.0, ay0 + 2.75, fz + 10.0)
-    # the power button's tactile switch, in its pocket under the round button
-    u, v, _ = ROUND_KEY
-    a = SWITCH[0] / 2
-    h['power_switch'] = on_slope(box(u - a, v - a, switch_w, u + a, v + a, switch_w + SWITCH[1]))
-    h['power_plunger'] = on_slope(Manifold.cylinder(SWITCH[2] - SWITCH[1], SWITCH[3], quality=SEG)
-                                  .translate([u, v, switch_w + SWITCH[1]]))
-    # and the grey buttons' two
-    for name, z0, z1 in (('box_switch', 0.0, SWITCH[1]), ('box_plunger', SWITCH[1], SWITCH[2])):
-        h[name] = None
-        for u, v in GREY_KEYS:
-            m = Manifold.cylinder(z1 - z0, SWITCH[3], quality=SEG).translate([u, v, 0]) if name == 'box_plunger' \
-                else box(u - a, v - a, 0, u + a, v + a, z1 - z0)
-            m = on_slope(m.translate([0, 0, switch_w + z0]))
-            h[name] = m if h[name] is None else h[name] + m
+    # the switches in their pockets: the power button's, and the grey buttons' two
+    for name, at in (('power', [ROUND_KEY[:2]]), ('box', GREY_KEYS)):
+        for part, m in switch_shape().items():
+            h[f'{name}_{part}'] = sum((on_slope(m.translate([u, v, switch_w])) for u, v in at), Manifold())
     h['amp_terminal'] = box(ax0 + 4.0, ay0 + AMP[1] - 7.5, fz + 1.6, ax0 + AMP[0] - 4.0, ay0 + AMP[1] - 0.5, fz + 9.5)
     return h
 
@@ -568,7 +577,8 @@ HARDWARE_COLOURS = {
     'esp32_pcb': '#23272e', 'esp32_module': '#c3c8cf', 'esp32_usb': '#d9dde2', 'esp32_buttons': '#e9e9e9',
     'esp32_header': '#111316', 'esp32_pins': '#d8b04a', 'display_pcb': '#2a5fb0', 'display_glass': '#121418',
     'display_socket': '#f2f2ee', 'display_sd': '#b9bec6', 'speaker': '#2d2f33', 'speaker_magnet': '#a9aeb5', 'amp_pcb': '#33337a',
-    'power_switch': '#2a2d33', 'power_plunger': '#3a3d44', 'box_switch': '#2a2d33', 'box_plunger': '#3a3d44', 'amp_header': '#111316', 'amp_pins': '#d8b04a', 'amp_terminal': '#3c9a52',
+    'power_switch': '#2a2d33', 'power_plunger': '#a9adb8', 'power_legs': '#d9dde2',
+    'box_switch': '#2a2d33', 'box_plunger': '#a9adb8', 'box_legs': '#d9dde2', 'amp_header': '#111316', 'amp_pins': '#d8b04a', 'amp_terminal': '#3c9a52',
 }
 
 

@@ -16,8 +16,8 @@ The display sits in a pocket in the front wall, behind a window in the navy
 bezel; two bars hold it in from behind. The keyboard is a wedge in the body's
 colour, glued into a slot below the screen, with a navy panel set into its top
 and the same white border around it as around the screen. Under the round
-button is a 6 × 6 mm tactile switch in a pocket; the button's flange is held
-in under the panel, and the switch's two wires run back through a channel and
+button is a silent 8 × 8 × 5 mm switch with a silicone dome in a pocket, so it
+presses softly and doesn't click; the button's flange is held in under the panel, and the switch's two wires run back through a channel and
 a hole in the front wall into the body. The two grey buttons work the same way,
 each over a switch of its own, with a groove between their pockets for the wire
 that joins their grounds. The board lies on a ridge inside, near the
@@ -44,9 +44,11 @@ exploded views, the wiring and the flashing.
 - Waveshare's 2inch LCD Module (ST7789, 320 × 240, IPS): a 58 × 35 mm board,
   4 mm from the front of the glass to the back of the board, a 40.8 × 30.6 mm
   picture centred on the board;
+- three silent 8 × 8 mm switches with a silicone dome, 5 mm tall with the dome,
+  4 pins (see *The switches* below);
 - a 28 mm round speaker, at most 5.5 mm deep, and a MAX98357A amplifier board.
 
-Measure yours, change `BOARD_*`, `ANTENNA_OUT`, `BUTTONS`, `DISP_*` and `SPEAKER` at the top
+Measure yours, change `BOARD_*`, `ANTENNA_OUT`, `BUTTONS`, `DISP_*`, `SPEAKER` and `SWITCH` at the top
 of the script (`DISP_ACTIVE_OFFSET` if the picture isn't centred on the board:
 the pocket then moves the board so the picture stays in the middle of the bezel),
 and run it again. The keyboard's size, slope and key rows are there too
@@ -59,6 +61,24 @@ python3 esp32/case/make_manual.py      # the manual's pictures, from the same ge
 python3 esp32/case/make_manual.py --pdf   # manual/build-guide.pdf and build-guide-3in.pdf (needs Chrome)
 ```
 
+## The switches
+
+The three buttons press silent switches with a dome of conductive silicone, like
+a game controller's, not the common clicky 6 × 6 mm ones. The case is made for
+[this one on AliExpress](https://www.aliexpress.com/item/1005004588874318.html):
+8 × 8 × 5 mm, 4 pins, a black body and a grey dome. Others sell it as "G77
+conductive silicone" or, in Brazil, "KLT-112 emborrachada 8x8". Adafruit's 3101
+looks the same. Some listings sell a 2-pin version too: pick 4 pins.
+
+Measure one before printing `keyboard`, from its bottom to the top of the dome.
+4.8 to 5.2 mm fits. If it's taller, the cap would hold it down: set the third
+number of `SWITCH` in `make_case.py` to your height and run it again. If it's
+shorter, put a piece of card under it.
+
+The dome goes down 1 to 2 mm, so there's room for that under each button, and
+the grey ones stand 1 mm higher than the cyan ones to stay above the panel when
+pressed.
+
 ## The 3-inch version
 
 ![the 3.2-inch version](preview-3in.png)
@@ -69,7 +89,7 @@ board 89.30 × 55.04 mm, from its outline drawing). It's 106 × 195 × 229 mm.
 The display is 320 × 240 like the 2-inch one, so the picture is the same, only
 bigger. Its picture is 2.95 mm off-centre on its board (towards the end
 without the header), so the board sits 2.95 mm to the right in its pocket and
-the picture is in the middle of the bezel. The bought parts, the walls, the clearances, the power switch and the
+the picture is in the middle of the bezel. The bought parts, the walls, the clearances, the three switches and the
 speaker keep their sizes.
 
 ```sh
@@ -155,9 +175,9 @@ The manual has the pictures. In short:
    holder bars in behind it.
 4. Feed the wires' bare ends from inside the body through the holes in the
    slot under the screen and the keyboard's tongue, up into the three pockets
-   (their sockets don't fit through). Solder them to the tactile switches
-   (opposite corners), join the two grey buttons' grounds in the groove, and
-   press the switches in. Drop the round and the grey buttons in over them,
+   (their sockets don't fit through). Trim the switches' legs to about 2 mm, solder the
+   wires to them (opposite corners), join the two grey buttons' grounds in the groove, and
+   press the switches in, dome up, legs to the left and right. Drop the round and the grey buttons in over them,
    flange down, unglued. Glue the navy key panel into the recess (it holds the
    buttons in) and the cyan keys into their sockets. Glue the keyboard's tongue
    into the slot.
@@ -169,6 +189,12 @@ The manual has the pictures. In short:
 7. Lay the board on the ridge between its four guides, USB ports at the back.
 8. Press the lid on and drop the two caps into its holes. The cap over the
    button marked BOOT opens the setup page.
+
+### From the version with clicky 6 × 6 mm switches
+
+Print `keyboard` and `keys` again (and `key_panel` and `keys_accent` if they're
+glued into the old keyboard). The other parts, the wiring and the firmware stay
+the same.
 
 ### From the version whose grey buttons didn't press
 
