@@ -318,6 +318,13 @@ def main():
                                       (tuple(np.array((CX, -mc.DECK_D / 2, mc.deck_zb)) + keys_off - (0, 12 * k, 0) + slope_n * 10 * k),
                                        tuple(np.array((CX, -mc.DECK_D / 2 - 34 * k, mc.deck_zb)) + slope_n * 6 * k))])
 
+    # 4, first: the switches into their pockets, the loose buttons over them, the panel off
+    lift = lambda mm: slope_n * mm
+    sw_items = [('keyboard', 0, False)] + [(n, lift(13), False) for n in ('power_switch', 'power_plunger', 'box_switch', 'box_plunger')] \
+        + [(n, lift(13 + 14 * k), False) for n in ('keys', 'button')]
+    sw_arrows = [(tuple(mc.slope_point(u, v, 5.0)), tuple(mc.slope_point(u, v, -4.0))) for u, v, _ in mc.switches()]
+    pics['switches'] = render(s, sw_items, 24, 34, arrows=sw_arrows)
+
     # 5. the speaker and the amplifier (they don't grow, nor do their offsets)
     spk, amp = s.group('speaker'), s.group('amp')
     sy, sz = mc.SPK_C
@@ -366,7 +373,7 @@ def write_3in_page():
     rep('it plays the game\'s PC sound when it turns on.', 'it plays the game\'s PC sound when it turns on. '
         'This is the bigger version, around a 3.2-inch screen (<a href="index.html">the 2-inch guide</a>).')
     rep('<b>66 × 122 × 144 mm</b>', '<b>106 × 195 × 229 mm</b>')
-    for name in ('finished', 'parts', 'stand', 'bezel', 'display', 'keyboard', 'sound', 'board', 'inside', 'lid', 'palenight'):
+    for name in ('finished', 'parts', 'stand', 'bezel', 'display', 'switches', 'keyboard', 'sound', 'board', 'inside', 'lid', 'palenight'):
         s = s.replace(f"'{name}.png'", f"'{name}-3in.png'").replace(f'"{name}.png"', f'"{name}-3in.png"')
     # the link to this page, in its place a link back
     a = s.index('<section class="band" id="big"')
@@ -409,7 +416,7 @@ def write_3in_page():
 
 
 # a still frame for each animation in the PDF: warming up, the box, the line as it switches off
-STILLS = {'boot.gif': 20, 'screen.gif': 0, 'off.gif': 25}
+STILLS = {'boot.gif': 20, 'screen.gif': 0, 'turn.gif': 17, 'off.gif': 25}
 
 
 def write_pdfs():

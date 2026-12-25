@@ -422,6 +422,42 @@ pub fn render_box(px: &mut [u16], view: &BoxView, sprites: &[Option<Sprite>], li
     }
 }
 
+/// How long a box takes to slide in.
+pub const SLIDE_MS: u64 = 240;
+
+/// Turning to another box, `ms` after the press: the frame in `px` (the new
+/// box, already drawn) pushes `old` (the frame of the box before) out of the
+/// way. Going right it comes in from the right, going left from the left. The
+/// title and its landscape slide along; the bar and its arrows stay. From
+/// SLIDE_MS on it leaves the frame be.
+pub fn slide(px: &mut [u16], old: &[u16], right: bool, ms: u64) {
+    if ms >= SLIDE_MS {
+        return;
+    }
+    let k = ease_out(ms as f32 / SLIDE_MS as f32);
+    // the landscape inside its frame, then the box below the bar
+    for (rows, x0, x1) in [(6..38, 42, W - 42), (46..H, 0, W)] {
+        let w = x1 - x0;
+        let gone = (k * w as f32) as usize; // how much of the old one has left
+        let mut new = [0u16; W];
+        for y in rows {
+            let row = &mut px[y * W + x0..y * W + x1];
+            let was = &old[y * W + x0..y * W + x1];
+            new[..w].copy_from_slice(row);
+            // a dark edge where the two meet
+            if right {
+                row[..w - gone].copy_from_slice(&was[gone..]);
+                row[w - gone..].copy_from_slice(&new[..gone]);
+                row[(w - gone).saturating_sub(2)..w - gone].fill(FRAME_DARK);
+            } else {
+                row[gone..].copy_from_slice(&was[..w - gone]);
+                row[..gone].copy_from_slice(&new[w - gone..w]);
+                row[gone..(gone + 2).min(w)].fill(FRAME_DARK);
+            }
+        }
+    }
+}
+
 /// A message on the wallpaper (before any save, in setup, ...).
 pub fn render_message(px: &mut [u16], title: &str, lines: &[String]) {
     let mut c = Canvas { px };
@@ -735,6 +771,37 @@ mod tests {
         assert_eq!(b.todo, vec![4, 9]);
         b.turn(1);
         assert_eq!((b.todo.len(), b.sprites().len()), (30, 30));
+    }
+
+    #[test]
+    fn boxes_slide_the_way_they_turn() {
+        let (a, b) = (vec![1u16; W * H], vec![2u16; W * H]);
+        let at = |right, ms| {
+            let mut px = b.clone();
+            slide(&mut px, &a, right, ms);
+            px
+        };
+        let row = |px: &[u16], y: usize| px[y * W..(y + 1) * W].to_vec();
+        let count = |r: &[u16], v| r.iter().filter(|&&p| p == v).count();
+        for right in [true, false] {
+            let mut seen = 0;
+            for ms in (0..SLIDE_MS).step_by(10) {
+                let r = row(&at(right, ms), 100);
+                // the new box comes in from the side it's on, and only ever further
+                let n = count(&r, 2);
+                assert!(n >= seen && count(&r, 1) + n + 2 >= W);
+                assert!(n == 0 || r[if right { W - 1 } else { 0 }] == 2);
+                assert!(n == W || r[if right { 0 } else { W - 1 }] != 2);
+                seen = n;
+            }
+            assert!(seen > W * 9 / 10);
+            // the bar and the arrows stay, the title slides
+            let px = at(right, 60);
+            assert!(row(&px, 2).iter().all(|&p| p == 2));
+            assert!(row(&px, 20)[..42].iter().chain(&row(&px, 20)[W - 42..]).all(|&p| p == 2));
+            assert!(count(&row(&px, 20), 1) > 0);
+            assert_eq!(at(right, SLIDE_MS), b);
+        }
     }
 
     #[test]

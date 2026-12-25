@@ -227,6 +227,9 @@ pub fn run(
         // the last turn: when, and which way
         let mut turned: Option<(Instant, i32)> = None;
         let mut unsaved = false;
+        // the box before, as it was drawn, while the new one slides in over it
+        let mut old = vec![0u16; W * H];
+        let mut sliding: Option<(Instant, bool)> = None;
         loop {
             let t = Instant::now();
             let ms = start.elapsed().as_millis() as u64;
@@ -256,15 +259,22 @@ pub fn run(
             let by = keys::TURNS.swap(0, Ordering::AcqRel);
             if by != 0 {
                 turned = Some((t, by));
-                unsaved |= boxes.turn(by);
+                if let Some(v) = boxes.view() {
+                    screen::render_box(&mut old, v, boxes.sprites(), Arrows::default(), ms);
+                }
+                if boxes.turn(by) {
+                    unsaved = true;
+                    sliding = Some((Instant::now(), by > 0));
+                }
             }
             if unsaved && turned.is_some_and(|(at, _)| at.elapsed() >= SETTLE) {
                 save_at(boxes.at());
                 unsaved = false;
             }
             // the sprites still missing come in over a few frames, unless
-            // it's being turned again; the new box itself is drawn at once
-            if by == 0 {
+            // it's being turned again; until then each has a Poké Ball in its
+            // place, and the box slides in with those, at full speed
+            if sliding.is_none() {
                 boxes.load(sprites.as_deref(), || t.elapsed() < LOAD && keys::TURNS.load(Ordering::Acquire) == 0);
             }
             match boxes.view() {
@@ -274,7 +284,14 @@ pub fn run(
                         left: tapped < 0 || keys::LEFT.load(Ordering::Acquire),
                         right: tapped > 0 || keys::RIGHT.load(Ordering::Acquire),
                     };
-                    screen::render_box(&mut px, v, boxes.sprites(), lit, ms)
+                    screen::render_box(&mut px, v, boxes.sprites(), lit, ms);
+                    if let Some((since, right)) = sliding {
+                        let ms = since.elapsed().as_millis() as u64;
+                        screen::slide(&mut px, &old, right, ms);
+                        if ms >= screen::SLIDE_MS {
+                            sliding = None;
+                        }
+                    }
                 }
                 None => {
                     let msg = match link {
@@ -319,6 +336,8 @@ pub fn run(
             // faster frames while the tube warms up (the SPI frame takes about 31 ms)
             // and a new box fills up; a button cuts the wait short
             let frame = if ms < screen::BOOT_MS || off_at.is_some() || boxes.loading() { BOOT_FRAME } else { FRAME };
+            // (a slide goes as fast as the screen takes frames)
+            let frame = if sliding.is_some() { Duration::ZERO } else { frame };
             if let Some(rest) = frame.checked_sub(t.elapsed()) {
                 std::thread::park_timeout(rest);
             }

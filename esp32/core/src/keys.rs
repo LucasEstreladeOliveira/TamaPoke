@@ -6,7 +6,7 @@ const STEADY_MS: u64 = 10;
 /// Held this long, a button starts repeating...
 const REPEAT_AFTER_MS: u64 = 500;
 /// ...once every this long.
-const REPEAT_EVERY_MS: u64 = 220;
+const REPEAT_EVERY_MS: u64 = 300; // time for a box to slide in
 
 #[derive(Default)]
 pub struct Key {
@@ -66,8 +66,8 @@ mod tests {
 
     #[test]
     fn holding_repeats() {
-        // down at 10 ms, then at 510, 730, 950
+        // down at 10 ms, then at 510, 810
         assert_eq!(presses(400, |_| true), 1);
-        assert_eq!(presses(1000, |_| true), 4);
+        assert_eq!(presses(1000, |_| true), 3);
     }
 }

@@ -153,6 +153,7 @@ animation on the Mac:
 ```sh
 target/release/tamapoke-link-host render pack /tmp/boot --boot --frames 100   # over the demo box
 target/release/tamapoke-link-host render pack /tmp/off --off --frames 20       # switching off
+target/release/tamapoke-link-host render pack /tmp/turn --demo --turn --frames 130   # the next box and back, 40 ms a frame
 ```
 
 `--no-crt` renders without the scanlines.
@@ -177,11 +178,16 @@ The case's two grey buttons are tactile switches like the power button's: the
 left one between GPIO15 and GND, the right one between GPIO16 and GND.
 
 - **Press:** the box to the left, or to the right. After box 24 comes box 1.
-- **Hold:** it keeps going, about four or five boxes a second.
+- **Hold:** it keeps going, about three boxes a second.
 
-The new box is there at once and its arrow on the screen lights up; the sprites
-come in over the next moments, with a Poké Ball in each place until then. The
-buttons have a thread of their own (`device/src/keys.rs`), so they answer while
+The new box slides in from its side (`slide` in `core/src/screen.rs`;
+`SLIDE_MS` sets how long it takes) and its arrow on the screen lights up. It
+comes in with a Poké Ball in each place, and the sprites follow over the next
+moments. A press during the slide goes straight on to the next box.
+
+![turning the boxes](turn-preview.gif)
+
+The buttons have a thread of their own (`device/src/keys.rs`), so they answer while
 a DSi or a watch is talking to the link. The box on the screen is remembered
 through a restart. After an update from older firmware there's only the first
 box until the DSi opens the save again. Without the switches nothing changes.
