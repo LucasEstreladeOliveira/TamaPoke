@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """A case for TamaPoke Link's ESP32-S3 shaped like the Pokémon Center PC in
 Black 2 / White 2: a white cabinet with a teal screen, a slanted keyboard below
-it like an old terminal's with the game PC's keys on it (for looks: they don't
-press): two grey buttons, three cyan keys and a big round purple button; a
-blue-grey top, on a dark stem and foot. A small speaker behind the grille in
+it like an old terminal's with the game PC's keys on it: two grey buttons that
+turn to the box on the left or on the right, a big round purple power button,
+and three cyan keys that are only for looks; a blue-grey top, on a dark stem and foot. A small speaker behind the grille in
 the right side plays the game's PC sound when the link boots.
 
 The screen is a real one: a 2-inch 320x240 IPS SPI display (Waveshare
 "2inch LCD Module", 58 x 35 mm) sits in a pocket behind the navy bezel and
-shows the first box of your save. The board lies on a ridge near the top, its
+shows the boxes of your save. The board lies on a ridge near the top, its
 pin rows free on both sides for the display's wires, USB ports through the
 back wall; two capped plungers through the lid press its BOOT and RST buttons. Measure your
 board, display and speaker and set BOARD_*, BUTTONS, DISP_* and SPEAKER below,
@@ -89,7 +89,7 @@ DECK_SLOPE = 20.0                # degrees
 # The keys, as on the game's PC: two grey buttons at the back left, three cyan
 # keys slanting across the front left, a big round purple button at the front
 # right. (u across from the body's left side, v up the slope from the
-# keyboard's front edge, mm; each sits 1 mm deep in a socket in the deck.)
+# keyboard's front edge, mm; the cyan ones sit 1 mm deep in sockets in the panel.)
 GREY_KEYS = [(12.5, 25.0), (24.0, 25.0)]     # centres
 GREY_SIZE = (8.0, 4.5)
 CYAN_KEYS = [(12.5, 12.5), (21.0, 12.5), (29.5, 12.5)]
@@ -106,6 +106,12 @@ FLANGE = (1.4, 1.2)                          # how far the cap's flange sticks o
 CAP_PLAY = 0.3                               # the gap round the cap in the panel's hole
 SWITCH = (6.0, 3.5, 5.0, 1.75)               # the switch: width, body height, height with its plunger, plunger radius
 WIRE_R = 1.6                                 # the wire channel's radius
+# The two grey buttons turn the boxes on the screen, left and right. They work
+# like the round one, each over a switch of its own. Beside each switch is room
+# for its legs, and under it for the wires; a groove between the two pockets
+# takes the wire that joins their grounds.
+GREY_FLANGE = 1.0                            # how far their flange sticks out
+LEG_ROOM = (1.35, 3.0)                       # beside the switch on its two leg sides; under it
 # the navy panel the keys stand on, set into the keyboard's top with the
 # body's white border around it, as around the screen
 PANEL_T = 1.6                                # its thickness (and the recess's depth)
@@ -267,10 +273,17 @@ def slope_point(u, v, w):
     return np.array([u, -DECK_D + v * np.cos(a) - w * np.sin(a), deck_zf + v * np.sin(a) + w * np.cos(a)])
 
 
-def wire_exit():
-    """Where the power button's wires leave the keyboard's tongue: x, z."""
-    u, v, _ = ROUND_KEY
-    z = slope_point(u, v, switch_w + WIRE_R + 0.3)[2]
+def switches():
+    """The three tactile switches: (u, v, the height in its pocket where the
+    wire channel starts). The power button's first, then the grey ones'."""
+    return [(ROUND_KEY[0], ROUND_KEY[1], switch_w + WIRE_R + 0.3)] \
+        + [(u, v, switch_w - LEG_ROOM[1] + WIRE_R) for u, v in GREY_KEYS]
+
+
+def wire_exit(switch):
+    """Where a switch's wires leave the keyboard's tongue: x, z."""
+    u, v, w = switch
+    z = slope_point(u, v, w)[2]
     return u, float(np.clip(z, deck_z0 + 2.0 + WIRE_R + 1.0, deck_zb - 3.0 - WIRE_R - 1.0))
 
 
@@ -288,6 +301,10 @@ def keys(kind, fit):
             dome = Manifold.sphere(r, quality=SEG).scale([1, 1, (ROUND_UP - 0.8) / r]).translate([u, v, 0.79])
             k += dome ^ box(u - r - 1, v - r - 1, 0.79, u + r + 1, v + r + 1, ROUND_UP + 1)
         else:
+            if kind == 'grey':
+                # a loose cap: a flange under the panel, then up through its hole
+                k = cs.offset(GREY_FLANGE, JoinType.Round, quality=SEG).extrude(FLANGE[1]).translate([0, 0, flange_w])
+                k += cs.extrude(PANEL_T + 0.02).translate([0, 0, -PANEL_T - 0.01])
             b = cs.bounds()
             sx = 1 - 0.8 / max(b[2] - b[0], 1.0)
             sy = 1 - 0.8 / max(b[3] - b[1], 1.0)
@@ -328,9 +345,10 @@ def make(fit):
     body -= front(DISP_C[0] - dw, DISP_C[0] + dw, Z0 + DISP_C[1] - dh, Z0 + DISP_C[1] + dh, 0.5, BEZEL_T - 0.01, FRONT + 1)
     # the keyboard's tongue goes into a slot
     body -= front(px0, px1, deck_z0 + 2.0, deck_zb - 3.0, 1.0, -1, 3.0)
-    # and the power button's wires go on through the wall
-    wx, wz = wire_exit()
-    body -= Manifold.cylinder(FRONT + 2, WIRE_R, quality=SEG).rotate([-90, 0, 0]).translate([wx, 2.0, wz])
+    # and the buttons' wires go on through the wall
+    for sw in switches():
+        wx, wz = wire_exit(sw)
+        body -= Manifold.cylinder(FRONT + 2, WIRE_R, quality=SEG).rotate([-90, 0, 0]).translate([wx, 2.0, wz])
     # the speaker: a grille through the right wall, and a ledge and two posts
     # inside that hold the speaker against it (a dot of glue keeps it there)
     sy, sz = SPK_C
@@ -391,10 +409,11 @@ def make(fit):
     u0, v0, u1, v1 = panel_uv
     deck -= on_slope(rrect(u0, v0, u1, v1, 2.0).extrude(PANEL_T + 1).translate([0, 0, -PANEL_T]))
     panel = rrect(u0 + fit, v0 + fit, u1 - fit, v1 - fit, 2.0).extrude(PANEL_T).translate([0, 0, -PANEL_T])
-    # each key sits in a socket in the panel; the power button goes through it
-    for kind in ('grey', 'cyan'):
-        for cs in key_shapes(kind):
-            panel -= cs.extrude(SOCKET + 1).translate([0, 0, -SOCKET])
+    # the cyan keys sit in sockets in the panel; the buttons go through it
+    for cs in key_shapes('cyan'):
+        panel -= cs.extrude(SOCKET + 1).translate([0, 0, -SOCKET])
+    for cs in key_shapes('grey', CAP_PLAY):
+        panel -= cs.extrude(PANEL_T + 2).translate([0, 0, -PANEL_T - 1])
     u, v, r = ROUND_KEY
     panel -= Manifold.cylinder(PANEL_T + 2, r + CAP_PLAY, quality=SEG).translate([u, v, -PANEL_T - 1])
     # under the panel: room for the flange to move, the switch's pocket, and
@@ -403,10 +422,24 @@ def make(fit):
                      .translate([u, v, flange_w - 0.8]))
     sw = SWITCH[0] / 2 + 0.25
     deck -= on_slope(box(u - sw, v - sw, switch_w, u + sw, v + sw, flange_w))
-    wx, wz = wire_exit()
-    start = on_slope(Manifold.sphere(WIRE_R, quality=SEG).translate([u, v, switch_w + WIRE_R + 0.3]))
-    deck -= Manifold.hull(start + Manifold.sphere(WIRE_R, quality=SEG).translate([wx, -6.0, wz])) \
-        + Manifold.cylinder(10.0, WIRE_R, quality=SEG).rotate([-90, 0, 0]).translate([wx, -6.0, wz])
+    # the same for the grey buttons, with room for the switches' legs and wires
+    leg, under = LEG_ROOM
+    for cs in key_shapes('grey', GREY_FLANGE + 0.25):
+        deck -= on_slope(cs.extrude(FLANGE[1] + 0.8 + 0.01).translate([0, 0, flange_w - 0.8]))
+    for u, v in GREY_KEYS:
+        deck -= on_slope(box(u - sw, v - sw, switch_w, u + sw, v + sw, flange_w))
+        for sgn in (-1, 1):
+            a, b = sorted((u + sgn * (sw - 0.4), u + sgn * (sw + leg)))
+            deck -= on_slope(box(a, v - sw, switch_w - under, b, v + sw, flange_w))
+        deck -= on_slope(box(u - sw, v - WIRE_R, switch_w - under, u + sw, v + WIRE_R, switch_w + 0.01))
+    (ua, va), (ub, _) = GREY_KEYS
+    deck -= on_slope(box(ua + sw, va - 0.9, switch_w - under, ub - sw, va + 0.9, -PANEL_T + 0.01))
+    # the wires' channels, from each switch back through the tongue
+    for su, sv, w in switches():
+        wx, wz = wire_exit((su, sv, w))
+        start = on_slope(Manifold.sphere(WIRE_R, quality=SEG).translate([su, sv, w]))
+        deck -= Manifold.hull(start + Manifold.sphere(WIRE_R, quality=SEG).translate([wx, -6.0, wz])) \
+            + Manifold.cylinder(10.0, WIRE_R, quality=SEG).rotate([-90, 0, 0]).translate([wx, -6.0, wz])
     p['keyboard'] = deck
     p['key_panel'] = on_slope(panel)
     p['keys'] = on_slope(keys('grey', fit))
@@ -519,6 +552,14 @@ def hardware():
     h['power_switch'] = on_slope(box(u - a, v - a, switch_w, u + a, v + a, switch_w + SWITCH[1]))
     h['power_plunger'] = on_slope(Manifold.cylinder(SWITCH[2] - SWITCH[1], SWITCH[3], quality=SEG)
                                   .translate([u, v, switch_w + SWITCH[1]]))
+    # and the grey buttons' two
+    for name, z0, z1 in (('box_switch', 0.0, SWITCH[1]), ('box_plunger', SWITCH[1], SWITCH[2])):
+        h[name] = None
+        for u, v in GREY_KEYS:
+            m = Manifold.cylinder(z1 - z0, SWITCH[3], quality=SEG).translate([u, v, 0]) if name == 'box_plunger' \
+                else box(u - a, v - a, 0, u + a, v + a, z1 - z0)
+            m = on_slope(m.translate([0, 0, switch_w + z0]))
+            h[name] = m if h[name] is None else h[name] + m
     h['amp_terminal'] = box(ax0 + 4.0, ay0 + AMP[1] - 7.5, fz + 1.6, ax0 + AMP[0] - 4.0, ay0 + AMP[1] - 0.5, fz + 9.5)
     return h
 
@@ -527,7 +568,7 @@ HARDWARE_COLOURS = {
     'esp32_pcb': '#23272e', 'esp32_module': '#c3c8cf', 'esp32_usb': '#d9dde2', 'esp32_buttons': '#e9e9e9',
     'esp32_header': '#111316', 'esp32_pins': '#d8b04a', 'display_pcb': '#2a5fb0', 'display_glass': '#121418',
     'display_socket': '#f2f2ee', 'display_sd': '#b9bec6', 'speaker': '#2d2f33', 'speaker_magnet': '#a9aeb5', 'amp_pcb': '#33337a',
-    'power_switch': '#2a2d33', 'power_plunger': '#3a3d44', 'amp_header': '#111316', 'amp_pins': '#d8b04a', 'amp_terminal': '#3c9a52',
+    'power_switch': '#2a2d33', 'power_plunger': '#3a3d44', 'box_switch': '#2a2d33', 'box_plunger': '#3a3d44', 'amp_header': '#111316', 'amp_pins': '#d8b04a', 'amp_terminal': '#3c9a52',
 }
 
 

@@ -3,9 +3,10 @@
 A case for TamaPoke Link's ESP32-S3, shaped like the PC in the Pokémon Centers
 of Black 2 / White 2, with a slanted keyboard under the screen like an old
 terminal's. On it are the game PC's keys: two grey buttons, three cyan keys and
-a big round purple button. The round one is the power button (hold it to turn
-the PC off, press it to turn it on again); the others are only for looks. It's 66 × 122 × 144 mm. Its screen is
-a real one: a 2-inch display that shows the first box of your save. A small
+a big round purple button. The grey ones go to the box on the left or on the
+right, the round one is the power button (hold it to turn the PC off, press it
+to turn it on again), and the cyan ones are only for looks. It's 66 × 122 × 144 mm. Its screen is
+a real one: a 2-inch display that shows the boxes of your save. A small
 speaker behind the grille in the right side plays the game's PC sound when it
 boots (see `esp32/README.md`).
 
@@ -17,7 +18,9 @@ colour, glued into a slot below the screen, with a navy panel set into its top
 and the same white border around it as around the screen. Under the round
 button is a 6 × 6 mm tactile switch in a pocket; the button's flange is held
 in under the panel, and the switch's two wires run back through a channel and
-a hole in the front wall into the body. The board lies on a ridge inside, near the
+a hole in the front wall into the body. The two grey buttons work the same way,
+each over a switch of its own, with a groove between their pockets for the wire
+that joins their grounds. The board lies on a ridge inside, near the
 top, with its pin rows free on both sides for the wires, and its USB ports
 come out through the back. The speaker rests on a ledge between two posts
 inside the right wall, and the amplifier is taped to the floor. Two capped
@@ -96,7 +99,7 @@ needed. Colours taken from the game's sprite:
 | lid, plunger_1, plunger_2 | blue-grey |
 | foot | mid blue |
 | stem, screen_bezel, screen_holder, key_panel | navy |
-| keys (the two buttons) | light grey |
+| keys (the two box buttons) | light grey |
 | keys_accent (the three slanted keys) | cyan |
 | button (the big round one) | purple |
 
@@ -127,15 +130,16 @@ caps. To see another scheme, add it to `PALETTES` in
 ### Single colour or AMS
 
 - **Single colour:** print each part in its colour and glue them together. The
-  key panel drops into a recess on top of the keyboard, and the keys each into
-  a 1 mm socket in the panel. Glue-in
+  key panel drops into a recess on top of the keyboard, and the cyan keys each
+  into a 1 mm socket in the panel. Glue-in
   parts have 0.15 mm of clearance.
 - **AMS (multicolour):** use `stl/multicolor/`, where every part is in place
-  and they share one origin. Select `body`, `screen_bezel`, `keyboard`, `key_panel`, `keys`,
-  `keys_accent` together, and drop them into Bambu Studio. Say yes
-  to "load as a single object with multiple parts", then give each part its
-  filament. Print the lid, the stem, the foot, the screen holder and the round
-  `button` (it moves) on their own.
+  and they share one origin. Select `body`, `screen_bezel` and `keyboard`
+  together, and drop them into Bambu Studio. Say yes to "load as a single
+  object with multiple parts", then give each part its filament. Do the same
+  with `key_panel` and `keys_accent`, turned to lie flat: the panel goes on after
+  the switches. Print the lid, the stem, the foot, the screen holder, the round
+  `button` and the grey `keys` (they move) on their own.
 
 Settings: 0.2 mm layers, 3 walls, 15 % infill. Print the body standing up as
 it is in the file, and the lid upside down (as in `print/`).
@@ -149,17 +153,31 @@ The manual has the pictures. In short:
 3. Plug the display's cable in, push the display into its pocket from inside,
    glass first, socket on the right (seen from the front), and press the two
    holder bars in behind it.
-4. Solder two wires to the tactile switch (opposite corners), feed them down
-   the keyboard's channel and press the switch into its pocket. Drop the round
-   button in over it, flange down, unglued. Glue the navy key panel into the
-   recess (it holds the button in) and the other keys into their sockets. Pass
-   the wires through the hole behind the slot under the screen and glue the
-   keyboard's tongue into the slot.
+4. Feed the wires' bare ends from inside the body through the holes in the
+   slot under the screen and the keyboard's tongue, up into the three pockets
+   (their sockets don't fit through). Solder them to the tactile switches
+   (opposite corners), join the two grey buttons' grounds in the groove, and
+   press the switches in. Drop the round and the grey buttons in over them,
+   flange down, unglued. Glue the navy key panel into the recess (it holds the
+   buttons in) and the cyan keys into their sockets. Glue the keyboard's tongue
+   into the slot.
 5. Screw the speaker's wires into the amplifier. Glue the speaker against the
    grille on its ledge, and tape the amplifier to the floor at the front left.
-6. Wire the display, the amplifier and the power switch (GPIO7 and GND) to
-   the board's pins
+6. Wire the display, the amplifier, the power switch (GPIO7 and GND) and the
+   box buttons (left GPIO15, right GPIO16, and GND) to the board's pins
    (`esp32/README.md` has the pins).
 7. Lay the board on the ridge between its four guides, USB ports at the back.
 8. Press the lid on and drop the two caps into its holes. The cap over the
    button marked BOOT opens the setup page.
+
+### From the version whose grey buttons didn't press
+
+Print `keyboard`, `key_panel` and `keys` again (and `keys_accent` if they're
+glued into the old panel), and flash the new firmware. The body can stay: drill
+two 3.2 mm holes through the slot under the screen, where the new `body` has
+them.
+
+| | From the body's left side | Above the body's bottom |
+| --- | --- | --- |
+| 2-inch | 12.5 and 24 mm | 18.9 mm |
+| 3.2-inch | 20 and 38.4 mm | 35.4 mm |

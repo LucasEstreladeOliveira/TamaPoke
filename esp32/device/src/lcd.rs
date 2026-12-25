@@ -1,4 +1,5 @@
-//! The PC's screen, showing the first box of the save the DSi last opened,
+//! The PC's screen, showing the boxes of the save the DSi last opened, one at
+//! a time (the keyboard's two grey buttons turn them: keys.rs),
 //! drawn by the core (tamapoke_link_core::screen). Either display is 320 x 240:
 //!
 //! - 2-inch (the default): an IPS SPI display with an ST7789, as on
@@ -11,6 +12,7 @@
 //!   CS -> GPIO10, DC -> GPIO9, RST/RESET -> GPIO14, BL/LED -> GPIO13
 //!   (the 3.2-inch's SDO(MISO) and T_* touch pins stay unconnected)
 
+use crate::keys;
 use crate::net::Shared;
 use crate::store;
 use esp_idf_svc::hal::gpio::{AnyIOPin, Output, OutputPin, PinDriver};
@@ -18,9 +20,10 @@ use esp_idf_svc::hal::spi::{config, Dma, SpiAnyPins, SpiDeviceDriver, SpiDriver}
 use esp_idf_svc::hal::units::Hertz;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, TryLockError};
 use std::time::{Duration, Instant};
-use tamapoke_link_core::screen::{self, BoxView, Sprite, H, W};
+use tamapoke_link_core::pak::Pak;
+use tamapoke_link_core::screen::{self, Arrows, BoxView, Boxes, H, W};
 
 /// 40 MHz works over short jumper wires; lower it if the picture is noisy.
 const SPI_HZ: u32 = 40_000_000;
@@ -36,6 +39,13 @@ const MADCTL: u8 = 0x28;
 const FRAME: Duration = Duration::from_millis(80);
 /// The boot animation runs at about 25 frames a second.
 const BOOT_FRAME: Duration = Duration::from_millis(40);
+/// After turning to another box, load its sprites for this long per frame.
+const LOAD: Duration = Duration::from_millis(50);
+/// A tapped button's arrow stays lit at least this long.
+const LIT: Duration = Duration::from_millis(160);
+/// Remember which box is on the screen once nobody has turned it for this long
+/// (not at every press: that would wear the flash).
+const SETTLE: Duration = Duration::from_secs(3);
 
 pub struct Lcd<'d> {
     spi: SpiDeviceDriver<'d, SpiDriver<'d>>,
@@ -167,60 +177,105 @@ impl<'d> Lcd<'d> {
     }
 }
 
-/// What the screen showed last, so it's back after a restart.
+/// The boxes, and which one was on the screen, so they're back after a restart.
 fn saved_path() -> std::path::PathBuf {
-    Path::new(store::STATE_DIR).join("box.json")
+    Path::new(store::STATE_DIR).join("boxes.json")
 }
 
-pub fn load_saved() -> Option<BoxView> {
-    serde_json::from_slice(&std::fs::read(saved_path()).ok()?).ok()
+fn saved_at_path() -> std::path::PathBuf {
+    Path::new(store::STATE_DIR).join("box-at.txt")
+}
+
+pub fn load_saved() -> Option<(Vec<BoxView>, usize)> {
+    let read = |p: &Path| std::fs::read(p).ok();
+    if let Some(v) = read(&saved_path()).and_then(|b| serde_json::from_slice::<Vec<BoxView>>(&b).ok()) {
+        let at = read(&saved_at_path()).and_then(|b| String::from_utf8(b).ok()?.trim().parse().ok()).unwrap_or(0);
+        return Some((v, at));
+    }
+    // the only box earlier firmware kept
+    let one = serde_json::from_slice(&read(&Path::new(store::STATE_DIR).join("box.json"))?).ok()?;
+    Some((vec![one], 0))
+}
+
+fn save_at(at: usize) {
+    if let Err(e) = store::write_atomic(&saved_at_path(), at.to_string().as_bytes()) {
+        log::warn!("couldn't remember the box on the screen: {e}");
+    }
 }
 
 /// What the boot animation says underneath, until the link is ready.
 pub type Status = Arc<Mutex<String>>;
 
 /// Keep the screen up to date, in a thread of its own. It turns on like an
-/// old CRT set onto `boot_view` (the box it showed before the restart) while
-/// the Wi-Fi joins, with `status` along the bottom; then it shows the box of
-/// the save the DSi opens. `shared` is filled in once the link is up.
+/// old CRT set onto `boxes` (the box it showed before the restart) while the
+/// Wi-Fi joins, with `status` along the bottom; then it shows the boxes of the
+/// save the DSi opens. `shared` is filled in once the link is up. Gives the
+/// thread, for the buttons to wake it.
 pub fn run(
     mut lcd: Lcd<'static>,
     status: Status,
     shared: Arc<OnceLock<Arc<Shared>>>,
-    boot_view: Option<(BoxView, Vec<Option<Sprite>>)>,
-) -> anyhow::Result<()> {
-    std::thread::Builder::new().name("screen".into()).stack_size(12 * 1024).spawn(move || {
+    mut boxes: Boxes,
+    sprites: Option<Arc<Pak>>,
+) -> anyhow::Result<std::thread::Thread> {
+    let thread = std::thread::Builder::new().name("screen".into()).stack_size(12 * 1024).spawn(move || {
         let mut px = vec![0u16; W * H];
         let mut version = u32::MAX;
-        let (mut view, mut sprites) = match boot_view {
-            Some((v, s)) => (Some(v), s),
-            None => (None, vec![]),
-        };
         let start = Instant::now();
         let crt = screen::CrtFilter::new();
         let mut off_at: Option<Instant> = None;
+        // the last turn: when, and which way
+        let mut turned: Option<(Instant, i32)> = None;
+        let mut unsaved = false;
         loop {
             let t = Instant::now();
             let ms = start.elapsed().as_millis() as u64;
             let link = shared.get();
             if let Some(shared) = link {
-                let g = shared.link.lock().unwrap_or_else(|p| p.into_inner());
-                if g.0.shown_version != version {
-                    version = g.0.shown_version;
-                    let next = g.0.shown.clone();
-                    if next.is_some() || view.is_none() {
-                        sprites = next.as_ref().map(|v| screen::load_sprites(g.0.pack.sprites.as_ref(), v)).unwrap_or_default();
-                        view = next;
-                        if let Some(v) = &view {
-                            if let Ok(json) = serde_json::to_vec(v) {
-                                let _ = store::write_atomic(&saved_path(), &json);
-                            }
-                        }
+                // while a request is being answered, look again next frame: the
+                // buttons and the animations don't wait for it
+                let link = match shared.link.try_lock() {
+                    Ok(g) => Some(g),
+                    Err(TryLockError::Poisoned(p)) => Some(p.into_inner()),
+                    Err(TryLockError::WouldBlock) => None,
+                };
+                let next = match link {
+                    Some(g) if g.0.shown_version != version => {
+                        version = g.0.shown_version;
+                        g.0.shown.clone()
                     }
+                    _ => None,
+                };
+                if let Some(v) = next.filter(|v| v != boxes.views()) {
+                    if let Ok(json) = serde_json::to_vec(&v) {
+                        let _ = store::write_atomic(&saved_path(), &json);
+                    }
+                    boxes.set(v);
                 }
             }
-            match &view {
-                Some(v) => screen::render_box(&mut px, v, &sprites, ms),
+            let by = keys::TURNS.swap(0, Ordering::AcqRel);
+            if by != 0 {
+                turned = Some((t, by));
+                unsaved |= boxes.turn(by);
+            }
+            if unsaved && turned.is_some_and(|(at, _)| at.elapsed() >= SETTLE) {
+                save_at(boxes.at());
+                unsaved = false;
+            }
+            // the sprites still missing come in over a few frames, unless
+            // it's being turned again; the new box itself is drawn at once
+            if by == 0 {
+                boxes.load(sprites.as_deref(), || t.elapsed() < LOAD && keys::TURNS.load(Ordering::Acquire) == 0);
+            }
+            match boxes.view() {
+                Some(v) => {
+                    let tapped = turned.filter(|(at, _)| at.elapsed() < LIT).map_or(0, |(_, by)| by);
+                    let lit = Arrows {
+                        left: tapped < 0 || keys::LEFT.load(Ordering::Acquire),
+                        right: tapped > 0 || keys::RIGHT.load(Ordering::Acquire),
+                    };
+                    screen::render_box(&mut px, v, boxes.sprites(), lit, ms)
+                }
                 None => {
                     let msg = match link {
                         None => String::new(),
@@ -228,7 +283,7 @@ pub fn run(
                             format!("Set up the Wi-Fi: join {} with a phone and open http://192.168.71.1/", crate::setup::AP_SSID)
                         }
                         Some(s) => format!(
-                            "Open TamaPoke Link on the DSi: the first box of your save shows here. Link at {}:{}",
+                            "Open TamaPoke Link on the DSi: your boxes show here. Link at {}:{}",
                             s.setup.ip.lock().unwrap(),
                             crate::net::PORT
                         ),
@@ -248,6 +303,9 @@ pub fn run(
                     if let Err(e) = lcd.off() {
                         log::warn!("screen: {e}");
                     }
+                    if unsaved {
+                        save_at(boxes.at());
+                    }
                     DARK.store(true, Ordering::Release);
                     return;
                 }
@@ -259,11 +317,12 @@ pub fn run(
                 std::thread::sleep(Duration::from_secs(5));
             }
             // faster frames while the tube warms up (the SPI frame takes about 31 ms)
-            let frame = if ms < screen::BOOT_MS || off_at.is_some() { BOOT_FRAME } else { FRAME };
+            // and a new box fills up; a button cuts the wait short
+            let frame = if ms < screen::BOOT_MS || off_at.is_some() || boxes.loading() { BOOT_FRAME } else { FRAME };
             if let Some(rest) = frame.checked_sub(t.elapsed()) {
-                std::thread::sleep(rest);
+                std::thread::park_timeout(rest);
             }
         }
     })?;
-    Ok(())
+    Ok(thread.thread().clone())
 }

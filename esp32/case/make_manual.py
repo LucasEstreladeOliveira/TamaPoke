@@ -393,10 +393,12 @@ def write_3in_page():
         """<li>Press the four holder pads in behind its corners, two along the top edge and two along the bottom. They leave room for the SD card socket on the display's back. A dot of glue keeps each in place.</li>""")
     rep("""change <code>MADCTL</code> in <code>esp32/device/src/lcd.rs</code> to <code>0xB0</code>.""",
         """change the ILI9341's <code>MADCTL</code> in <code>esp32/device/src/lcd.rs</code> to <code>0xE8</code>.""")
+    # step 4: where to drill a body printed before the grey buttons worked
+    rep('12.5 and 24 mm from the body\'s left side and 18.9 mm above its bottom', '20 and 38.4 mm from the body\'s left side and 35.4 mm above its bottom')
     # wiring: the 3.2-inch display's names
     rep("""const disp = [['VCC','J1',0,'#e5484d'],['GND','J1',21,'#30364a'],['DIN','J1',16,'#30a46c'],['CLK','J1',17,'#f5a524'],['CS','J1',15,'#e8c547'],['DC','J1',14,'#3b82f6'],['RST','J1',19,'#a0673a'],['BL','J1',18,'#8b93a7']];""",
         """const disp = [['VCC','J1',0,'#e5484d'],['GND','J1',21,'#30364a'],['SDI(MOSI)','J1',16,'#30a46c'],['SCK','J1',17,'#f5a524'],['CS','J1',15,'#e8c547'],['DC','J1',14,'#3b82f6'],['RESET','J1',19,'#a0673a'],['LED','J1',18,'#8b93a7']];""")
-    rep("""s += device(20, 150, '2-inch display', '#2a5fb0', disp, -1);""", """s += device(20, 150, '3.2-inch display', '#2a5fb0', disp, -1);""")
+    rep("""s += device(20, 210, '2-inch display', '#2a5fb0', disp, -1);""", """s += device(20, 210, '3.2-inch display', '#2a5fb0', disp, -1);""")
     rep("""The display's cable and most jumper wires end in sockets that push straight onto the pins.""",
         """The jumper wires end in sockets that push straight onto the pins, the display's and the board's.""")
     # flashing

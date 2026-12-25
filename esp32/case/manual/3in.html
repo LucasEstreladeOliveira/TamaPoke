@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pokémon Center PC build: 3.2-inch</title>
-<meta name="claude:search" content="A step-by-step build manual for a 3D-printed Pokémon Center PC that houses an ESP32-S3 running TamaPoke Link, with a working 3.2-inch screen showing the first box of a save and a speaker for the boot sound. Exploded-view pictures show each part going in, with a wiring diagram, a parts list, the flashing steps and a palenight colour version. Like an IKEA-style assembly guide for a small retro terminal.">
+<meta name="claude:search" content="A step-by-step build manual for a 3D-printed Pokémon Center PC that houses an ESP32-S3 running TamaPoke Link, with a working 3.2-inch screen showing the boxes of a save, two buttons that turn them, and a speaker for the boot sound. Exploded-view pictures show each part going in, with a wiring diagram, a parts list, the flashing steps and a palenight colour version. Like an IKEA-style assembly guide for a small retro terminal.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;600&display=swap">
 <style>
@@ -69,7 +69,7 @@ figcaption{font-size:14px;color:#c9d3ea;margin-top:8px}
   <div class="wrap grid">
     <div>
       <h1>Build the bigger Pokémon Center PC</h1>
-      <p>A 3D-printed copy of the PC from the Pokémon Centers in Black 2 and White 2, with TamaPoke Link inside. Its screen shows the first box of your save with every Pokémon's sprite moving, and it plays the game's PC sound when it turns on. This is the bigger version, around a 3.2-inch screen (<a href="index.html">the 2-inch guide</a>). The keyboard is only for looks, except for the big round button, which turns it on and off.</p>
+      <p>A 3D-printed copy of the PC from the Pokémon Centers in Black 2 and White 2, with TamaPoke Link inside. Its screen shows the boxes of your save with every Pokémon's sprite moving, and it plays the game's PC sound when it turns on. This is the bigger version, around a 3.2-inch screen (<a href="index.html">the 2-inch guide</a>). The two grey buttons on the keyboard go to the box on the left or on the right, and the big round one turns the PC on and off. The three cyan keys are only for looks.</p>
       <ul class="facts">
         <li><b>106 × 195 × 229 mm</b><span>with its stand</span></li>
         <li><b>13 printed parts</b><span>no supports</span></li>
@@ -120,7 +120,7 @@ figcaption{font-size:14px;color:#c9d3ea;margin-top:8px}
         <thead><tr><th>Part</th><th>Colour</th></tr></thead>
         <tbody id="parts"></tbody>
       </table>
-      <p class="tip">With an AMS, load <code>body</code>, <code>screen_bezel</code>, <code>keyboard</code>, <code>key_panel</code>, <code>keys</code> and <code>keys_accent</code> from <code>stl-3in/multicolor/</code> as one object with several parts, and give each part its own filament. The keys then print in place on the keyboard, and steps 2 and 4 are mostly done. The round power button moves, so it's always printed on its own.</p>
+      <p class="tip">With an AMS, load <code>body</code>, <code>screen_bezel</code>, <code>keyboard</code>, <code>key_panel</code> and <code>keys_accent</code> from <code>stl-3in/multicolor/</code> as one object with several parts, and give each part its own filament. The cyan keys and the panel would then print in place, but the panel has to come off to put the switches in: leave <code>key_panel</code> and <code>keys_accent</code> out and print those two together as a second object, turned to lie flat. The round button and the two grey ones (<code>button</code>, <code>keys</code>) move, so they're always printed on their own.</p>
     </div>
     <div class="plate"><img src="parts-3in.png" alt="Every printed part pulled apart: lid with two plunger caps above it, the body, the bezel and the two holder bars, the keyboard with its navy panel, buttons and keys, the stem and the foot." width="1200" height="900" loading="lazy"></div>
   </div>
@@ -143,8 +143,8 @@ figcaption{font-size:14px;color:#c9d3ea;margin-top:8px}
 <section class="band dark" id="wiring">
   <div class="wrap">
     <h2>Step 6: Wire it up</h2>
-    <p>Every wire goes onto the board's pins, which point down. The power button's two wires come in through the hole behind the keyboard. Push the wires on before you lay the board in its place (step 7). The jumper wires end in sockets that push straight onto the pins, the display's and the board's.</p>
-    <div class="diagram" role="img" aria-label="Wiring diagram: the display, the amplifier and the power button wired to the ESP32-S3 board's pins">
+    <p>Every wire goes onto the board's pins, which point down. The buttons' five wires come in through the holes behind the keyboard. Push the wires on before you lay the board in its place (step 7). The jumper wires end in sockets that push straight onto the pins, the display's and the board's.</p>
+    <div class="diagram" role="img" aria-label="Wiring diagram: the display, the amplifier, the power button and the two box buttons wired to the ESP32-S3 board's pins">
       <svg id="wires" viewBox="0 0 760 600" xmlns="http://www.w3.org/2000/svg"></svg>
     </div>
     <div class="cols" style="margin-top:24px">
@@ -160,8 +160,12 @@ figcaption{font-size:14px;color:#c9d3ea;margin-top:8px}
         <thead><tr><th>Power button</th><th>Board pin</th></tr></thead>
         <tbody id="tpow"></tbody>
       </table>
+      <table class="stack">
+        <thead><tr><th>Box buttons</th><th>Board pin</th></tr></thead>
+        <tbody id="tbox"></tbody>
+      </table>
     </div>
-    <p class="tip" style="margin-top:18px">The pin rows are those of Espressif's ESP32-S3-DevKitC-1 v1.1. Boards from other makers may be laid out differently: go by the labels printed next to the pins. The display's wire colours vary from batch to batch, so go by the names on the display's board. The speaker's two wires go into the amplifier's screw terminal, + to + and − to −. Leave GAIN and SD unconnected. The power button's switch has no + or −: either wire goes to either pin.</p>
+    <p class="tip" style="margin-top:18px">The pin rows are those of Espressif's ESP32-S3-DevKitC-1 v1.1. Boards from other makers may be laid out differently: go by the labels printed next to the pins. The display's wire colours vary from batch to batch, so go by the names on the display's board. The speaker's two wires go into the amplifier's screw terminal, + to + and − to −. Leave GAIN and SD unconnected. The switches have no + or −: either of the power button's wires goes to either pin. If the box buttons go the wrong way round, swap the wires on GPIO15 and GPIO16.</p>
   </div>
 </section>
 
@@ -197,7 +201,7 @@ python3 tools/esp32_pack.py --flash --boot-sound NAME</code></pre>
 <section class="band dark" id="on" style="padding-top:0">
   <div class="wrap">
     <h2>Turn it on</h2>
-    <p>Plug in a 5 V USB charger. The screen turns on like an old CRT set while the PC sound plays: a dot of light, a line across the middle, then your last box opens out of it and slowly warms up to full colour while the PC joins your Wi-Fi. Open TamaPoke Link on the DSi, and the first box of your save fills the screen. Scanlines stay on the screen the whole time, as on a real CRT.</p>
+    <p>Plug in a 5 V USB charger. The screen turns on like an old CRT set while the PC sound plays: a dot of light, a line across the middle, then your last box opens out of it and slowly warms up to full colour while the PC joins your Wi-Fi. Open TamaPoke Link on the DSi, and the first box of your save fills the screen. Press the right grey button for the next box and the left one for the box before; hold one to keep going. After the last box comes the first again. The arrow on the screen lights up as you press, and the PC remembers the box you left it on. Scanlines stay on the screen the whole time, as on a real CRT.</p>
     <p>To turn it off, hold the big round button for 2 seconds: the picture squeezes into a line, the line shrinks to a dot, and the dot fades out. The PC then sleeps. Press the button again to turn it back on. Unplugging it and plugging it back in also turns it on. Asleep, it still draws a little power from the USB charger.</p>
     <div class="gifs">
       <figure><img src="boot.gif" alt="The boot animation: a dot of light grows into a bright line across a black screen, the box picture opens out of the line washed out and grey, then warms up to full colour while a rolling bar fades, leaving fine scanlines." width="640" height="480" loading="lazy"><figcaption>Warming up: this plays while it joins the Wi-Fi</figcaption></figure>
@@ -218,15 +222,15 @@ const buy = [
   ['MAX98357A amplifier board', 'I2S input, about 18 × 19 mm, pins soldered'],
   ['Speaker', '28 mm round, 4 or 8 Ω, 0.5 to 1 W, at most 5.5 mm deep'],
   ['Jumper wires', '13 female-to-female, 15 to 20 cm: 8 for the display, 5 for the amplifier'],
-  ['Tactile switch', 'For the power button: 6 × 6 mm, 5 mm tall, through-hole (the common 4-pin kind)'],
-  ['Two thin wires', '20 cm each, with a female socket on one end, soldered to the switch'],
+  ['3 tactile switches', 'For the power button and the two box buttons: 6 × 6 mm, 5 mm tall, through-hole (the common 4-pin kind)'],
+  ['5 thin wires', '20 cm each, with a female socket on one end and the other end bare, to solder to the switches. Also a 3 cm piece of wire to join the two box buttons'],
   ['USB cable and a 5 V charger', 'To fit the board: micro-USB for Espressif\'s own, USB-C for most copies. To power it, and to flash it from the Mac'],
 ];
 document.getElementById('buy').innerHTML = buy.map(([a, b]) => `<tr><td><b>${esc(a)}</b></td><td>${esc(b)}</td></tr>`).join('');
 
 const parts = [
   ['body, keyboard', 'White', '#eef1f5'], ['lid, plunger_1, plunger_2', 'Blue-grey', '#4f78a6'], ['foot', 'Mid blue', '#3f70a8'],
-  ['stem, screen_bezel, screen_holder, key_panel', 'Navy', '#1e2b52'], ['keys (the two buttons)', 'Light grey', '#b9c0cc'],
+  ['stem, screen_bezel, screen_holder, key_panel', 'Navy', '#1e2b52'], ['keys (the two box buttons)', 'Light grey', '#b9c0cc'],
   ['keys_accent (the three slanted keys)', 'Cyan', '#72e3ea'], ['button (the big round one)', 'Purple', '#b46be2'],
 ];
 document.getElementById('parts').innerHTML = parts.map(([a, b, c]) => `<tr><td><code>${esc(a)}</code></td><td><span class="sw" style="background:${c}"></span>${esc(b)}</td></tr>`).join('');
@@ -247,13 +251,16 @@ document.getElementById('steps').innerHTML = [
      <li>From inside, push the display into its pocket, glass first, until it touches the back of the bezel. Its pins go on the right, seen from the front.</li>
      <li>Press the four holder pads in behind its corners, two along the top edge and two along the bottom. They leave room for the SD card socket on the display's back. A dot of glue keeps each in place.</li></ol>
      <p class="tip">If the picture comes up upside down later, you don't need to turn the display round: change the ILI9341's <code>MADCTL</code> in <code>esp32/device/src/lcd.rs</code> to <code>0xE8</code>.</p>`),
-  step('keyboard', 'Step 4', 'The keyboard', 'keyboard-3in.png', 'Two grey buttons and three cyan keys go into their sockets in the navy panel, the big round power button drops in over its switch, the panel goes into the recess in the white slanted keyboard, and the keyboard\'s tongue goes into the slot under the screen.',
-    `<ol><li>Solder a wire to two pins on opposite corners of the tactile switch. Feed the wires into the square pocket at the front right of the keyboard, down the channel and out of the back of the tongue, and press the switch into the pocket, its plunger up.</li>
-     <li>Drop the round purple button into its round hole, flange down: it rests on the switch's plunger. It isn't glued: it has to move.</li>
-     <li>Glue the navy panel into the recess on top of the keyboard, over the button's flange, which keeps the button in. Press the button: it should click. The keyboard's white border goes all round the panel, like the screen's.</li>
-     <li>Glue the other keys into their sockets in the panel, as on the game's PC: the two grey buttons at the back left and the three cyan keys slanting across the front left. With an AMS they are already printed in place.</li>
-     <li>Pass the switch's wires through the hole at the back of the slot below the screen, then glue the keyboard's tongue into the slot. Hold it level for a minute while the glue sets.</li></ol>
-     <p class="tip">With an AMS the round button is still a separate part: print it on its own, flange down, and leave it out of the multicolour object.</p>`),
+  step('keyboard', 'Step 4', 'The keyboard', 'keyboard-3in.png', 'The two grey box buttons and the big round power button drop in over their switches, three cyan keys go into their sockets in the navy panel, the panel goes into the recess in the white slanted keyboard, and the keyboard\'s tongue goes into the slot under the screen.',
+    `<ol><li>The wires' sockets don't fit through the holes, so feed the bare ends from inside the body: out through the three holes in the slot below the screen, into the back of the keyboard's tongue and up into the pockets. Two go to the round button's pocket, two to the right grey button's and one to the left grey button's.</li>
+     <li><b>Power switch:</b> solder its two wires to two legs on opposite corners, and press it into the square pocket at the front right, plunger up.</li>
+     <li><b>Box switches:</b> trim their legs to about 2 mm. On each, use two legs on opposite corners: one for its signal, one for ground. The right one gets both of its wires; the left one gets its single wire as the signal. Join the two ground legs with the short piece of wire, laid in the groove between the pockets. Press both switches in, plunger up, legs to the left and right, wires underneath.</li>
+     <li>Label the sockets' ends now: power (two), left, right, ground.</li>
+     <li>Drop the round purple button and the two grey ones in over their switches, flange down. Don't glue them: they have to move.</li>
+     <li>Glue the navy panel into the recess on top of the keyboard. It goes over the buttons' flanges and keeps them in, so keep the glue away from their holes. Press all three: each should click.</li>
+     <li>Glue the three cyan keys into their sockets at the front left of the panel, slanting as on the game's PC.</li>
+     <li>Pull the slack back into the body and glue the keyboard's tongue into the slot. Hold it level for a minute while the glue sets.</li></ol>
+     <p class="tip">Already printed the version whose grey buttons don't press? Print <code>keyboard</code>, <code>key_panel</code> and <code>keys</code> again (and <code>keys_accent</code> if they're glued in). The body can stay: drill two 3.2 mm holes through the slot below the screen, 20 and 38.4 mm from the body's left side and 35.4 mm above its bottom.</p>`),
   step('sound', 'Step 5', 'The speaker and the amplifier', 'sound-3in.png', 'Seen in a cut through the case: the speaker goes against the grille on the right wall, between two posts, and the amplifier goes flat on the floor at the front left.',
     `<ol><li>Screw the speaker's two wires into the amplifier's terminal: + to +, − to −.</li>
      <li>Set the speaker against the grille in the right wall, cone facing out, on the ledge between the two posts. A dot of glue on the rim holds it.</li>
@@ -278,10 +285,11 @@ const J1 = ['3V3','3V3','RST','4','5','6','7','15','16','17','18','8','3','46','
 const J3 = ['GND','TX','RX','1','2','42','41','40','39','38','37','36','35','0','45','48','47','21','20','19','GND','GND'];
 const disp = [['VCC','J1',0,'#e5484d'],['GND','J1',21,'#30364a'],['SDI(MOSI)','J1',16,'#30a46c'],['SCK','J1',17,'#f5a524'],['CS','J1',15,'#e8c547'],['DC','J1',14,'#3b82f6'],['RESET','J1',19,'#a0673a'],['LED','J1',18,'#8b93a7']];
 const pow = [['Switch pin','J1',6,'#c792ea'],['Switch pin','J3',21,'#30364a']];
+const boxes = [['Ground (both)','J3',20,'#30364a'],['Left','J1',7,'#f0532d'],['Right','J1',8,'#0ea5e9']];
 const amp = [['VIN','J1',20,'#e5484d'],['GND','J3',0,'#30364a'],['BCLK','J1',3,'#14b8a6'],['LRC','J1',4,'#a855f7'],['DIN','J1',5,'#ec4899']];
 const pinName = (row, i) => /^\d+$/.test(row[i]) ? 'GPIO' + row[i] : row[i];
 const svg = document.getElementById('wires');
-const top0 = 60, step_ = 22, x1 = 330, x3 = 430;
+const top0 = 80, step_ = 22, x1 = 330, x3 = 430;
 const pinY = i => top0 + 20 + i * step_;
 let s = '';
 s += `<rect x="${x1 - 40}" y="${top0 - 14}" width="${x3 - x1 + 80}" height="${22 * step_ + 44}" rx="10" fill="#23272e"/>`;
@@ -289,7 +297,7 @@ s += `<rect x="${x1 + 12}" y="${top0}" width="${x3 - x1 - 24}" height="150" rx="
 s += `<text x="${(x1 + x3) / 2}" y="${top0 + 80}" fill="#23272e" font-size="13" font-weight="600" text-anchor="middle" font-family="Inter,sans-serif">ESP32-S3</text>`;
 s += `<rect x="${(x1 + x3) / 2 - 30}" y="${top0 + 22 * step_ + 12}" width="22" height="16" rx="3" fill="#d9dde2"/><rect x="${(x1 + x3) / 2 + 8}" y="${top0 + 22 * step_ + 12}" width="22" height="16" rx="3" fill="#d9dde2"/>`;
 s += `<text x="${(x1 + x3) / 2}" y="${top0 + 22 * step_ + 48}" fill="#4a5470" font-size="12" text-anchor="middle" font-family="Inter,sans-serif">USB (to the back of the case)</text>`;
-const used = new Set([...disp, ...amp, ...pow].map(w => w[1] + ':' + w[2]));
+const used = new Set([...disp, ...amp, ...pow, ...boxes].map(w => w[1] + ':' + w[2]));
 J1.forEach((p, i) => {
   const u = used.has('J1:' + i);
   s += `<circle cx="${x1}" cy="${pinY(i)}" r="5" fill="${u ? '#d8b04a' : '#6b7180'}"/>`;
@@ -312,27 +320,30 @@ const device = (x, y, name, color, wires, side, shift = 0) => {
     const mid = side < 0 ? (k % 2 ? px + 70 : px + 50) + k * 6 : bx + 40 + (k + 1) * 9;
     const path = side < 0
       ? `M${px} ${py} H${mid} V${by} H${bx}`
-      : (row === 'J1' ? `M${px} ${py} H${x3 + 60 + (k + shift) * 9} V${top0 - 34 - shift * 2} H${x1 - 26 - (k + shift) * 6} V${by} H${bx}` : `M${px} ${py} H${x3 + 40 + (k + shift) * 9} V${by} H${bx}`);
+      : (row === 'J1' ? `M${px} ${py} H${x3 + 60 + (k + shift) * 9} V${top0 - 34 - (k + shift) * 3} H${x1 - 26 - (k + shift) * 6} V${by} H${bx}` : `M${px} ${py} H${x3 + 40 + (k + shift) * 9} V${by} H${bx}`);
     o += `<path d="${path}" fill="none" stroke="${c}" stroke-width="3" stroke-linejoin="round"/>`;
     o += `<circle cx="${px}" cy="${py}" r="4" fill="${c}"/>`;
     o += `<text x="${side < 0 ? x + w - 12 : x + 12}" y="${py + 4}" fill="#fff" font-size="12" text-anchor="${side < 0 ? 'end' : 'start'}" font-family="Inter,sans-serif">${esc(label)}</text>`;
   });
   return o;
 };
-s += device(20, 150, '3.2-inch display', '#2a5fb0', disp, -1);
-s += device(590, 300, 'MAX98357A', '#33337a', amp, 1);
-s += device(590, 120, 'Power button', '#6b3fa0', pow, 1, 6);
-s += `<rect x="610" y="${300 + amp.length * 34 + 60}" width="110" height="64" rx="32" fill="#2d2f33"/><text x="665" y="${300 + amp.length * 34 + 97}" fill="#fff" font-size="13" text-anchor="middle" font-family="Inter,sans-serif">Speaker</text>`;
-s += `<path d="M640 ${300 + amp.length * 34 + 36} V${300 + amp.length * 34 + 60}" stroke="#e5484d" stroke-width="3"/><path d="M690 ${300 + amp.length * 34 + 36} V${300 + amp.length * 34 + 60}" stroke="#111" stroke-width="3"/>`;
-s += `<text x="630" y="${300 + amp.length * 34 + 30}" fill="#4a5470" font-size="12" font-family="Inter,sans-serif">+</text><text x="698" y="${300 + amp.length * 34 + 30}" fill="#4a5470" font-size="12" font-family="Inter,sans-serif">−</text>`;
+const ampY = 350, spkY = ampY + amp.length * 34;
+s += device(20, 210, '3.2-inch display', '#2a5fb0', disp, -1);
+s += device(620, ampY, 'MAX98357A', '#33337a', amp, 1);
+s += device(620, 232, 'Power button', '#6b3fa0', pow, 1, 6);
+s += device(620, 80, 'Box buttons', '#5b6474', boxes, 1, 9);
+s += `<rect x="640" y="${spkY + 60}" width="110" height="64" rx="32" fill="#2d2f33"/><text x="695" y="${spkY + 97}" fill="#fff" font-size="13" text-anchor="middle" font-family="Inter,sans-serif">Speaker</text>`;
+s += `<path d="M670 ${spkY + 36} V${spkY + 60}" stroke="#e5484d" stroke-width="3"/><path d="M720 ${spkY + 36} V${spkY + 60}" stroke="#111" stroke-width="3"/>`;
+s += `<text x="656" y="${spkY + 52}" fill="#4a5470" font-size="12" font-family="Inter,sans-serif">+</text><text x="726" y="${spkY + 52}" fill="#4a5470" font-size="12" font-family="Inter,sans-serif">−</text>`;
 svg.innerHTML = s;
-svg.setAttribute('viewBox', `0 0 760 ${top0 + 22 * step_ + 70}`);
+svg.setAttribute('viewBox', `0 0 790 ${spkY + 134}`);
 
 const rows = (list, id) => document.getElementById(id).innerHTML =
   list.map(([label, row, i]) => `<tr><td>${esc(label)}</td><td>${esc(pinName(row === 'J1' ? J1 : J3, i))} <span style="opacity:.7">(${row}, pin ${i + 1})</span></td></tr>`).join('');
 rows(disp, 'tdisp');
 rows(amp, 'tamp');
 rows(pow, 'tpow');
+rows(boxes, 'tbox');
 }
 </script>
 </body>

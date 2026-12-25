@@ -17,6 +17,7 @@ use crate::text::{ds_line, ds_text};
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 pub const DS_SAVE_MAX: usize = 2 * 1024 * 1024;
 pub const WATCH_BODY_MAX: usize = 64 * 1024;
@@ -106,7 +107,8 @@ impl Config {
 pub struct Pack {
     pub tables: Option<Tables>,
     pub portraits: Option<Pak>,
-    pub sprites: Option<Pak>,
+    /// Shared with the device's screen, which reads it while a request is answered.
+    pub sprites: Option<Arc<Pak>>,
     pub maps: Option<Pak>,
     pub dex_entries: Option<Pak>,
     pub dex_list: Option<PathBuf>,
@@ -130,7 +132,7 @@ impl Pack {
             }
         };
         pack.portraits = pak("portraits.pak", &mut notes);
-        pack.sprites = pak("sprites.pak", &mut notes);
+        pack.sprites = pak("sprites.pak", &mut notes).map(Arc::new);
         pack.maps = pak("maps.pak", &mut notes);
         pack.dex_entries = pak("dex-entries.pak", &mut notes);
         let list = dir.join("dex-list.txt");
@@ -222,9 +224,9 @@ pub struct Link {
     pub sessions: Vec<Session>,
     pub pack: Pack,
     pub cfg: Config,
-    /// The first box of the save the DSi last opened or changed, for the
-    /// device's screen; `shown_version` goes up each time it changes.
-    pub shown: Option<screen::BoxView>,
+    /// The boxes of the save the DSi last opened or changed, for the device's
+    /// screen; `shown_version` goes up each time they change.
+    pub shown: Option<Vec<screen::BoxView>>,
     pub shown_version: u32,
 }
 
@@ -293,9 +295,9 @@ impl Link {
     }
 
     fn show(&mut self, sv: &Save) {
-        let view = screen::box_view(sv, self.pack.tables.as_ref(), 0);
-        if self.shown.as_ref() != Some(&view) {
-            self.shown = Some(view);
+        let views = screen::box_views(sv, self.pack.tables.as_ref());
+        if self.shown.as_ref() != Some(&views) {
+            self.shown = Some(views);
             self.shown_version = self.shown_version.wrapping_add(1);
         }
     }
@@ -393,8 +395,8 @@ impl Link {
             return Ok(vec![]); // SpriteCollab has nothing there (what the Mac answers)
         }
         let key = format!("{n:04}{}", if qs(q, "shiny") == Some("1") { "s" } else { "" });
-        let (pak, what) = if path == "/api/ds/portrait" { (&self.pack.portraits, "portraits") } else { (&self.pack.sprites, "sprites") };
-        let pak = pak.as_ref().ok_or_else(|| missing(what))?;
+        let (pak, what) = if path == "/api/ds/portrait" { (self.pack.portraits.as_ref(), "portraits") } else { (self.pack.sprites.as_deref(), "sprites") };
+        let pak = pak.ok_or_else(|| missing(what))?;
         pak.get(&key).map_err(|e| Fail::api(e.to_string()))?.ok_or_else(|| missing(&format!("{what} for #{n}")))
     }
 

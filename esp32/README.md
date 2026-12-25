@@ -15,7 +15,7 @@ memory; GPIO35 to 37 belong to the PSRAM and aren't used.
 | --- | --- |
 | `core/` | Everything but the hardware: PK5 records, the save file, the Pokémon logic, every route of both apps, HTTP. Runs on the Mac too. |
 | `host/` | The core as a Mac program (`tamapoke-link-host serve`), for the tests and for running the DSi app on the Mac. |
-| `device/` | The firmware: Wi-Fi, setup page, LittleFS, NVS, SNTP, mDNS, BOOT button, power button, the screen and the boot sound. |
+| `device/` | The firmware: Wi-Fi, setup page, LittleFS, NVS, SNTP, mDNS, BOOT button, power button, box buttons, the screen and the boot sound. |
 | `case/` | The Pokémon Center PC case, with STL files to print and a build manual (`case/manual/index.html`). |
 | `tests/` | Fixtures (a made-up save and tables), the replay against `link/server.py`, the soak test. |
 | `pack/` | The data pack, built by `tools/esp32_pack.py` (made from your ROM: not committed). |
@@ -80,10 +80,11 @@ python3 -m pip install --user littlefs-python ndspy    # ndspy: the boot sound f
 ## The screen
 
 A 2-inch 320 × 240 IPS SPI display (Waveshare's "2inch LCD Module", ST7789)
-shows the first box of the save the DSi last opened, with each Pokémon's
-animated sprite, the way the game shows a box. It changes as soon as the DSi
-opens a save or a trade is committed, and after a restart it shows the last box
-it knew. `case/` has the Pokémon Center PC it fits in.
+shows the boxes of the save the DSi last opened, one at a time, with each
+Pokémon's animated sprite, the way the game shows a box. It starts on the first;
+the two grey buttons turn to the others (see *The box buttons* below). It
+changes as soon as the DSi opens a save or a trade is committed, and after a
+restart it shows the box it was on. `case/` has the Pokémon Center PC it fits in.
 
 ![the box on the screen](screen-preview.gif)
 
@@ -103,7 +104,7 @@ The link works without the display too. If the picture is upside down, change
 To see the screen on the Mac:
 
 ```sh
-target/release/tamapoke-link-host render pack /tmp/box --save my.sav   # writes /tmp/box-000.ppm
+target/release/tamapoke-link-host render pack /tmp/box --save my.sav   # writes /tmp/box-000.ppm; --box 5 for another box
 ```
 
 ## The boot animation and the boot sound
@@ -169,6 +170,21 @@ GND (either way round).
 USB still powers it while it sleeps, so it's asleep, not unplugged: unplugging
 it and plugging it back in also starts it. Without a switch on GPIO7 nothing
 changes (the pin has a pull-up).
+
+## The box buttons
+
+The case's two grey buttons are tactile switches like the power button's: the
+left one between GPIO15 and GND, the right one between GPIO16 and GND.
+
+- **Press:** the box to the left, or to the right. After box 24 comes box 1.
+- **Hold:** it keeps going, about four or five boxes a second.
+
+The new box is there at once and its arrow on the screen lights up; the sprites
+come in over the next moments, with a Poké Ball in each place until then. The
+buttons have a thread of their own (`device/src/keys.rs`), so they answer while
+a DSi or a watch is talking to the link. The box on the screen is remembered
+through a restart. After an update from older firmware there's only the first
+box until the DSi opens the save again. Without the switches nothing changes.
 
 ## The BOOT button
 
