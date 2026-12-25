@@ -203,6 +203,11 @@ impl Save {
             .collect()
     }
 
+    /// The number of the wallpaper box `i` has in the game (0 = Forest, ...).
+    pub fn box_wallpaper(&self, i: usize) -> u8 {
+        self.data[4 + 0x28 * BOXES + i]
+    }
+
     fn box_off(box_: i64, slot: i64) -> Result<usize, SaveError> {
         if !((0..BOXES as i64).contains(&box_) && (0..BOX_SLOTS as i64).contains(&slot)) {
             return err("no such box slot");

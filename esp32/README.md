@@ -84,7 +84,8 @@ shows the boxes of the save the DSi last opened, one at a time, with each
 Pokémon's animated sprite, the way the game shows a box. It starts on the first;
 the two grey buttons turn to the others (see *The box buttons* below). It
 changes as soon as the DSi opens a save or a trade is committed, and after a
-restart it shows the box it was on. `case/` has the Pokémon Center PC it fits in.
+restart it shows the box it was on. Each box has the look of the wallpaper it has
+in the game (the save says which; `core/src/screen/wallpaper.rs` draws them). `case/` has the Pokémon Center PC it fits in.
 
 ![the box on the screen](screen-preview.gif)
 
@@ -111,10 +112,10 @@ target/release/tamapoke-link-host render pack /tmp/box --save my.sav   # writes 
 
 When it's switched on, the screen turns on like an old CRT set: black, a dot
 of light, a bright line across the middle, then the picture opens out of it
-washed out and slowly warms up to full colour, with a rolling bar and heavy
-scanlines that fade as the tube settles. Fine scanlines and slightly darker
-corners stay on all the time, as on a real CRT (`CrtFilter` in
-`core/src/screen.rs`: change the 0.72 there to make the lines lighter or
+washed out and slowly warms up to full colour, with a rolling bar and dark
+corners that fade as the tube settles. Fine scanlines stay on all the time, the
+same all over the screen, as on a real CRT (`CrtFilter` in
+`core/src/screen.rs`: change `SCANLINE` there to make the lines lighter or
 darker). The picture is the box it
 showed before it was switched off, with "Joining the Wi-Fi..." along the
 bottom until the link is up.
@@ -160,8 +161,8 @@ target/release/tamapoke-link-host render pack /tmp/turn --demo --turn --frames 1
 
 ## The power button
 
-The case's big round button is a 6 × 6 mm tactile switch between GPIO7 and
-GND (either way round).
+The case's big round button presses a silent switch with a silicone dome
+(8 × 8 × 5 mm, see `case/README.md`) between GPIO7 and GND (either way round).
 
 - **Hold 2 seconds:** the screen switches off like a CRT (the picture squeezes
   into a line, the line into a dot, the dot fades), then the board goes into
@@ -174,7 +175,7 @@ changes (the pin has a pull-up).
 
 ## The box buttons
 
-The case's two grey buttons are tactile switches like the power button's: the
+The case's two grey buttons press silent switches like the power button's: the
 left one between GPIO15 and GND, the right one between GPIO16 and GND.
 
 - **Press:** the box to the left, or to the right. After box 24 comes box 1.

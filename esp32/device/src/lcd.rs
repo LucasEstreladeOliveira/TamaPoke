@@ -218,7 +218,7 @@ pub fn run(
     mut boxes: Boxes,
     sprites: Option<Arc<Pak>>,
 ) -> anyhow::Result<std::thread::Thread> {
-    let thread = std::thread::Builder::new().name("screen".into()).stack_size(12 * 1024).spawn(move || {
+    let thread = std::thread::Builder::new().name("screen".into()).stack_size(16 * 1024).spawn(move || {
         let mut px = vec![0u16; W * H];
         let mut version = u32::MAX;
         let start = Instant::now();

@@ -1,5 +1,5 @@
 //! The keyboard's two grey buttons: the left one shows the box to the left, the
-//! right one the box to the right; holding one keeps going. Each is a tactile
+//! right one the box to the right; holding one keeps going. Each presses a
 //! switch to GND (left GPIO15, right GPIO16; the pins have pull-ups, so without
 //! the switches nothing happens).
 
