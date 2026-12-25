@@ -476,6 +476,37 @@ runaway-ready state) · `WIPE` (factory reset → new game) · `BEEP` (audio tes
 
 To test fast: lower `PET_TICK_MS`, `MINUTES_PER_LEVEL` and `FAREWELL_AGE_MIN` in `pet.h`.
 
+## Tests and CI
+
+GitHub Actions runs all of this on every push and pull request
+([`ci.yml`](.github/workflows/ci.yml)). None of it needs a board. To run it
+yourself, from the repo's root:
+
+| What | Command | Needs |
+|---|---|---|
+| Firmware game logic and tools | `./test/run_tests.sh --asan` | a C++ compiler, Python 3 |
+| TamaPoke Link's ESP32 core, against values from `link/*.py` | `(cd esp32 && cargo test --locked)` | Rust |
+| The Link server on the Mac and on the ESP32 answer the same | `(cd esp32 && cargo build --release --locked && python3 tests/replay.py)` | Rust, Python 3 |
+| 50 trade cycles with power cuts | `(cd esp32 && python3 tests/soak.py)`, after the build above | Python 3 |
+| The boot sound tool | `pip install ndspy && python3 tools/tests/test_nds_sound.py` | Python 3 |
+| The DSi app | `ds/build.sh` | Docker |
+| The watch's national Pokédex | `make -C test national` | a C++ compiler |
+| Trades between two iPhones | `watch/tools/test_trade.sh` | a Mac with Xcode |
+| The iPhone and watch apps | the command below | a Mac with Xcode and its iOS and watchOS platforms |
+
+```sh
+mkdir -p watch/Resources/Sprites     # empty is enough to compile
+xcodebuild build -project watch/TamaPokeWatch.xcodeproj -scheme TamaPokePhone \
+  -configuration Release -destination 'generic/platform=iOS' \
+  -derivedDataPath watch/DerivedData CODE_SIGNING_ALLOWED=NO
+```
+
+The iPhone app contains the watch app, so that builds both. It's unsigned: it
+shows that they compile, but you can't install it.
+
+CI also compiles the firmware for each board, checks that the generated headers
+are up to date, and lints `tools/`.
+
 ## Roadmap
 
 - **Wild encounters / battle** — designed (see project memory): resolution by
