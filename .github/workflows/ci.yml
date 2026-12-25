@@ -114,3 +114,69 @@ jobs:
         with:
           python-version: "3.x"
       - run: python3 tools/test_i18n_formats.py
+
+  link:
+    name: TamaPoke Link and ESP32 link board (host, no board)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Unit tests (Rust core against values from link/*.py)
+        working-directory: esp32
+        run: cargo test --locked
+      # replay.py and soak.py drive the release build of the host server
+      - name: Build the host server
+        working-directory: esp32
+        run: cargo build --release --locked
+      - name: Replay (link/server.py and the Rust core answer the same)
+        working-directory: esp32
+        run: python3 tests/replay.py
+      - name: Soak (50 trade cycles, power cuts)
+        working-directory: esp32
+        run: python3 tests/soak.py
+      - name: Boot sound tool tests
+        run: |
+          pip install ndspy
+          python3 tools/tests/test_nds_sound.py
+
+  dsi:
+    name: Build TamaPoke Link for DSi
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: ds/build.sh
+      - name: Check that the ROM was made
+        run: test -s ds/TamaPokeLink.nds
+
+  apple:
+    name: Build the iPhone and watch apps
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: National dex tests (the watch's Pokédex table)
+        run: make -C test national
+      - name: Trade protocol tests
+        run: watch/tools/test_trade.sh
+      # The project copies this folder into the app, but the sprites aren't
+      # committed. Compiling doesn't need them, so CI doesn't download them.
+      - name: Stand in for the bundled sprites
+        run: mkdir -p watch/Resources/Sprites
+      # The iPhone app contains the watch app and both widgets, so this builds
+      # all four. A device build, not a simulator one: it's what compiles the
+      # watch app for arm64_32, where Swift's Int is 32 bits.
+      - name: Build (Release, unsigned)
+        run: >
+          xcodebuild build
+          -project watch/TamaPokeWatch.xcodeproj
+          -scheme TamaPokePhone
+          -configuration Release
+          -destination 'generic/platform=iOS'
+          -derivedDataPath "$RUNNER_TEMP/DerivedData"
+          CODE_SIGNING_ALLOWED=NO
+      - name: Check that the watch app has an arm64_32 build
+        run: lipo "$RUNNER_TEMP/DerivedData/Build/Products/Release-watchos/TamaPoke.app/TamaPoke" -verify_arch arm64_32
