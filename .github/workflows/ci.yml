@@ -104,6 +104,8 @@ jobs:
       # logica pura y estos tests los pillan sin tocar la placa.
       - name: Run the suite (plus AddressSanitizer + UBSan)
         run: ./test/run_tests.sh --asan
+      - name: National dex tests (the watch's Pokédex table)
+        run: make -C test national
 
   i18n:
     name: i18n format-specifier consistency
@@ -151,32 +153,3 @@ jobs:
       - run: ds/build.sh
       - name: Check that the ROM was made
         run: test -s ds/TamaPokeLink.nds
-
-  apple:
-    name: Build the iPhone and watch apps
-    runs-on: macos-26
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-      - name: National dex tests (the watch's Pokédex table)
-        run: make -C test national
-      - name: Trade protocol tests
-        run: watch/tools/test_trade.sh
-      # The project copies this folder into the app, but the sprites aren't
-      # committed. Compiling doesn't need them, so CI doesn't download them.
-      - name: Stand in for the bundled sprites
-        run: mkdir -p watch/Resources/Sprites
-      # The iPhone app contains the watch app and both widgets, so this builds
-      # all four. A device build, not a simulator one: it's what compiles the
-      # watch app for arm64_32, where Swift's Int is 32 bits.
-      - name: Build (Release, unsigned)
-        run: >
-          xcodebuild build
-          -project watch/TamaPokeWatch.xcodeproj
-          -scheme TamaPokePhone
-          -configuration Release
-          -destination 'generic/platform=iOS'
-          -derivedDataPath "$RUNNER_TEMP/DerivedData"
-          CODE_SIGNING_ALLOWED=NO
-      - name: Check that the watch app has an arm64_32 build
-        run: lipo "$RUNNER_TEMP/DerivedData/Build/Products/Release-watchos/TamaPoke.app/TamaPoke" -verify_arch arm64_32

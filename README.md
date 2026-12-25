@@ -478,9 +478,10 @@ To test fast: lower `PET_TICK_MS`, `MINUTES_PER_LEVEL` and `FAREWELL_AGE_MIN` in
 
 ## Tests and CI
 
-GitHub Actions runs all of this on every push and pull request
-([`ci.yml`](.github/workflows/ci.yml)). None of it needs a board. To run it
-yourself, from the repo's root:
+GitHub Actions runs these on every push and pull request
+([`ci.yml`](.github/workflows/ci.yml)), except the last two, which need a Mac:
+run those yourself before merging a change to `watch/` or the pet engine. None
+of it needs a board. The commands, from the repo's root:
 
 | What | Command | Needs |
 |---|---|---|
