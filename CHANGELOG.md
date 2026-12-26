@@ -8,6 +8,29 @@ Updating from the [web installer](https://socquique.github.io/TamaPoke/web/)
 
 ## [Unreleased]
 
+### Added
+
+- **Wild battles.** From the card's battle page (**WILD BATTLE**) or the serial
+  command `BATTLE [dex]`: a wild Pokémon of your habitat appears at about your
+  level. Tap to attack with your quick move, tap the round button for your strong
+  move once 9 taps have charged it, and swipe to dodge when the wild one shows
+  its "!". Moves, types, the type chart and the damage are the Apple Watch app's
+  (`battle.cpp`, with `battle_moves.h` generated from the watch's `moves.json`
+  by `tools/gen_battle_moves.py`); the PMD Attack and Hurt animations play from
+  the microSD, and each move's effect is drawn in its type's colour. A battle
+  trains STRENGTH like the bag: every tap counts as a hit, a strong move as 4,
+  winning adds 16. `HEALTH` now also prints the free PSRAM, and each battle logs
+  the heap and PSRAM when it opens, starts and closes.
+
+## [1.25] - 2026-12-16
+
+### Added
+
+- **Language pill on the starter choice screen.** A brand new device could only be
+  switched out of English after picking a starter, because swipe-down is blocked
+  until then. The same pill as the settings screen now sits under the three
+  starters, so the language can be set first (#57).
+
 ### Fixed
 
 - **Each Bluetooth session left some free heap unreturned until the next reboot**
@@ -25,17 +48,6 @@ Updating from the [web installer](https://socquique.github.io/TamaPoke/web/)
 
 ### Added
 
-- **Wild battles.** From the card's battle page (**WILD BATTLE**) or the serial
-  command `BATTLE [dex]`: a wild Pokémon of your habitat appears at about your
-  level. Tap to attack with your quick move, tap the round button for your strong
-  move once 9 taps have charged it, and swipe to dodge when the wild one shows
-  its "!". Moves, types, the type chart and the damage are the Apple Watch app's
-  (`battle.cpp`, with `battle_moves.h` generated from the watch's `moves.json`
-  by `tools/gen_battle_moves.py`); the PMD Attack and Hurt animations play from
-  the microSD, and each move's effect is drawn in its type's colour. A battle
-  trains STRENGTH like the bag: every tap counts as a hit, a strong move as 4,
-  winning adds 16. `HEALTH` now also prints the free PSRAM, and each battle logs
-  the heap and PSRAM when it opens, starts and closes.
 - `BTHEAP [n]` (serial) runs n phone-less Bluetooth sessions and prints the heap
   before and after each one; every normal session also prints
   `BLE heap: session N done ... lost=...`. See `TIMESYNC.md`.
