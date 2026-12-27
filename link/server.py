@@ -537,6 +537,18 @@ def ds_log(msg):
     print(time.strftime('%H:%M:%S'), 'DSi', msg, flush=True)
 
 
+def ds_keep(data):
+    """The save the DSi last opened (with its trades), for the screensaver (screensaver/). A copy to
+    look at: nothing here reads it back, so failing to write it never stops the DSi."""
+    path = os.path.join(DATA_DIR, 'ds-save.sav')
+    try:
+        with open(path + '.tmp', 'wb') as f:
+            f.write(data)
+        os.replace(path + '.tmp', path)
+    except OSError as e:
+        ds_log(f'could not keep a copy of the save: {e}')
+
+
 def ds_token():
     tok = os.path.join(DATA_DIR, 'ds-token')
     if not os.path.exists(tok):
@@ -1108,6 +1120,7 @@ class Handler(BaseHTTPRequestHandler):
         DS_SESSIONS[sid] = {'id': sid, 'name': name, 'data': body, 'next': {}, 'at': time.time()}
         STATE.d['ds'] = {'at': time.time(), 'save': name, 'trainer': sv.trainer()['name']}
         STATE.save()
+        ds_keep(body)
         return ['OK\t' + sid] + ds_save_lines(sv) + ds_link_lines()
 
     def ds_link(self, q, body):
@@ -1134,6 +1147,7 @@ class Handler(BaseHTTPRequestHandler):
         ds_commit(p)
         sess['data'] = new
         STATE.save()
+        ds_keep(new)
         return ['OK'] + ds_save_lines(savefile.Save(data=new)) + ds_link_lines()
 
     def ds_abort(self, q, body):
