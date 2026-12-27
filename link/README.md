@@ -58,6 +58,10 @@ and how it evolves): the server reads it from the hack's official docs, which
 `link/dex.py` downloads at most once a week into the data folder, and draws the
 maps with `link/dexmap.py`.
 
+The server keeps a copy of the save each time the DSi opens it or makes a trade
+(`ds-save.sav` in the data folder). With no SD card in, the page shows that last
+copy, to look at only, so your boxes stay visible with the DSi off.
+
 ```
 ds/build.sh                          # build the DSi app (Docker)
 python3 link/server.py --ds-setup    # with the DSi's SD card in the Mac: app + settings onto the card

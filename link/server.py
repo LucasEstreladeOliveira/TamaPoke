@@ -54,6 +54,7 @@ REPO = os.path.dirname(HERE)
 DEX_HEADER = os.path.join(REPO, 'watch', 'Engine', 'dex_national.h')
 WATCH_XCCONFIG = os.path.join(REPO, 'watch', 'Link.xcconfig')
 DATA_DIR = os.environ.get('TAMAPOKE_LINK_DATA') or os.path.expanduser('~/Library/Application Support/TamaPoke Link')
+DS_SNAPSHOT = os.path.join(DATA_DIR, 'ds-save.sav')   # the last save the DSi sent
 PORT = 8642
 MET_LINK_TRADE = 30001
 MAX_BACKUPS = 60
@@ -303,6 +304,27 @@ def save_view(sv=None):
     return {'path': sv.path, 'trainer': sv.trainer(), 'party': party, 'boxes': boxes, 'boxNames': sv.box_names()}
 
 
+def page_view():
+    """The save for the page: the card's when it's here, else the last one the DSi sent (to look at only)."""
+    v = save_view()
+    if not v.get('error'):
+        return v
+    try:
+        at = os.path.getmtime(DS_SNAPSHOT)
+        with open(DS_SNAPSHOT, 'rb') as f:
+            last = save_view(savefile.Save(data=f.read()))
+    except (savefile.SaveError, OSError):
+        return v
+    if last.get('error'):
+        return v
+    for p in last['party'] + [p for row in last['boxes'] for p in row]:
+        if p:
+            p['canSend'], p['reason'] = False, 'This is the last save the DSi sent. Use TamaPoke Link on the DSi to move it.'
+    last['path'] = (STATE.d.get('ds') or {}).get('save') or os.path.basename(DS_SNAPSHOT)
+    last['snapshotAt'] = at
+    return last
+
+
 def tables(sv):
     data = romdata(sv.path)
     if data is None:
@@ -538,9 +560,9 @@ def ds_log(msg):
 
 
 def ds_keep(data):
-    """The save the DSi last opened (with its trades), for the screensaver (screensaver/). A copy to
-    look at: nothing here reads it back, so failing to write it never stops the DSi."""
-    path = os.path.join(DATA_DIR, 'ds-save.sav')
+    """Keep the save the DSi last opened (with its trades), so the page and the screensaver can show
+    its boxes when the DSi is off. Only to look at, so failing to write it never stops the DSi."""
+    path = DS_SNAPSHOT
     try:
         with open(path + '.tmp', 'wb') as f:
             f.write(data)
@@ -1215,7 +1237,7 @@ class Handler(BaseHTTPRequestHandler):
     def state(self):
         host, ip = mac_addresses()
         return {
-            'save': save_view(),
+            'save': page_view(),
             'outbox': [{k: v for k, v in o.items() if k != 'raw'} for o in STATE.d['outbox']],
             'inbox': [{'id': i['id'], 'at': i['at'], **i['preview']} for i in STATE.d['inbox']],
             'watch': STATE.d['watch'],
