@@ -159,17 +159,20 @@ impl Boxes {
 
 /// A sprite from the pack (`ds_sprite` in link/server.py): 'S', width,
 /// height, frame count, a duration per frame (1/60 s), a pad byte to keep it
-/// even, then each frame in DS colour (bit 15 set = opaque).
+/// even, then each frame in DS colour (bit 15 set = opaque). The game's box
+/// icons (tools/box_icons.py) are the same with 'I' first.
 #[derive(Clone, Debug)]
 pub struct Sprite {
     pub w: usize,
     pub h: usize,
+    /// Moves in step with the others, as the game's box icons do.
+    pub in_step: bool,
     pub durations: Vec<u8>,
     pub frames: Vec<Vec<u16>>,
 }
 
 pub fn parse_sprite(b: &[u8]) -> Option<Sprite> {
-    if b.len() < 4 || b[0] != b'S' {
+    if b.len() < 4 || !matches!(b[0], b'S' | b'I') {
         return None;
     }
     let (w, h, n) = (b[1] as usize, b[2] as usize, b[3] as usize);
@@ -179,7 +182,7 @@ pub fn parse_sprite(b: &[u8]) -> Option<Sprite> {
         return None;
     }
     let px: Vec<u16> = b[start..start + n * w * h * 2].chunks(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
-    Some(Sprite { w, h, durations: b[4..head].to_vec(), frames: px.chunks(w * h).map(<[u16]>::to_vec).collect() })
+    Some(Sprite { w, h, in_step: b[0] == b'I', durations: b[4..head].to_vec(), frames: px.chunks(w * h).map(<[u16]>::to_vec).collect() })
 }
 
 impl Sprite {
@@ -379,8 +382,11 @@ pub fn render_box(px: &mut [u16], view: &BoxView, sprites: &[Option<Sprite>], li
             continue;
         }
         match sprites.get(i).and_then(Option::as_ref) {
-            // each slot starts its loop a little later, so they don't all move together
-            Some(s) => c.sprite(cx - s.w as i32 / 2, cy - s.h as i32 / 2, s.frame_at(ticks + i as u64 * 7), s.w, s.h),
+            // each slot starts its loop a little later, so they don't all move together (icons do)
+            Some(s) => {
+                let late = if s.in_step { 0 } else { i as u64 * 7 };
+                c.sprite(cx - s.w as i32 / 2, cy - s.h as i32 / 2, s.frame_at(ticks + late), s.w, s.h)
+            }
             None => c.ball(cx, cy),
         }
     }

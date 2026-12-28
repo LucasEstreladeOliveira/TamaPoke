@@ -38,15 +38,18 @@ use smithay_client_toolkit::{
 };
 use std::{
     path::PathBuf,
+    sync::Arc,
     time::{Duration, Instant, SystemTime},
 };
 use tamapoke_link_core::{
+    pak::Pak,
     router::Pack,
     savefile::Save,
     screen::{self, Arrows, Boxes, CrtFilter},
 };
 
-const FRAME: Duration = Duration::from_millis(50);
+/// 30 a second: the icons' poses last exactly five.
+const FRAME: Duration = Duration::from_nanos(1_000_000_000 / 30);
 /// Logical pixels the mouse has to travel to count as a person.
 const MOVED: f64 = 8.0;
 
@@ -64,7 +67,12 @@ struct Pc {
 
 impl Pc {
     fn new(save: PathBuf, pack: PathBuf, at: usize) -> Pc {
-        let (pack, _) = Pack::open(&pack);
+        let icons = Pak::open(&pack.join("icons.pak"));
+        let (mut pack, _) = Pack::open(&pack);
+        // the game's box icons (tools/box_icons.py) instead of the watch's sprites
+        if let Ok(icons) = icons {
+            pack.sprites = Some(Arc::new(icons));
+        }
         let mut pc = Pc {
             save,
             pack,
@@ -158,7 +166,7 @@ impl App {
     }
 
     fn tick(&mut self) {
-        if self.frame % 40 == 0 {
+        if self.frame % 60 == 0 {
             self.pc.reload();
         }
         self.frame += 1;
