@@ -1,0 +1,15 @@
+# The Pokémon Center PC's box screen (esp32/core) as a Wayland screensaver.
+[workspace]
+
+[package]
+name = "tamapoke-pc-screen"
+version = "0.1.0"
+edition = "2021"
+description = "A box of the save on the Pokémon Center PC's screen, as a Linux (wlr-layer-shell) screensaver"
+
+[dependencies]
+tamapoke-link-core = { path = "../esp32/core" }
+smithay-client-toolkit = { version = "0.19", default-features = false, features = ["calloop", "xkbcommon"] }
+
+[profile.release]
+opt-level = 3
